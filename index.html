@@ -686,14 +686,16 @@ function renderCard() {
     <p class="sub">${esc(dayLabel(b.d))}, ${b.t}–${hhmm(toMin(b.t) + b.m)}</p></div>
     <ul class="list"><li class="row"><span class="n">${esc(b.sn)}</span><span class="dots"></span><span class="p">${price(b.p)}</span></li>
     <li class="row"><span class="n">Мастер</span><span class="dots"></span><span class="p">${esc(staffName(b.b))}</span></li></ul>
-    <p class="hint" style="margin-top:12px">Телефон и ссылка на клиента — в карточке записи в чате с ботом.</p>`;
+    <p class="hint" style="margin-top:12px">«Позвонить» — бот пришлёт номер клиента в чат (мини-апп закроется).</p>`;
   wireBack();
+  const call = `<button class="btn ghost" id="call">Позвонить</button>`;
   if (b.up) {
-    setBar(`<button class="btn" id="mv">Перенести</button><button class="btn danger" id="cx">Отменить</button>`);
+    setBar(`<button class="btn" id="mv">Перенести</button>${call}<button class="btn danger" id="cx">Отменить</button>`);
     $("mv").onclick = () => { Object.assign(S, { view: "move", day: b.d, time: null }); renderStaff(); };
     $("cx").onclick = () => confirmAction(`Отменить запись ${b.n || "клиента"} на ${b.t}? Клиент получит сообщение.`,
       () => send({ a: "cancel", id: b.id }));
-  } else setBar(null);
+  } else setBar(call);
+  $("call").onclick = () => send({ a: "contact", id: b.id });
 }
 
 function renderStaffMove() {
