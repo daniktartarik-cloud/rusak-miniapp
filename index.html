@@ -74,15 +74,18 @@ b, strong { font-weight: 700; }
   padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 112px;
 }
 .barber .face {
-  width: 40px; height: 40px; border-radius: 50%; background: var(--surface);
-  display: grid; place-items: center; font-weight: 700; font-size: 15px;
+  width: 56px; height: 56px; border-radius: 50%; background: var(--surface);
+  display: grid; place-items: center; font-weight: 700; font-size: 15px; object-fit: cover;
 }
+.barber.any .face { width: 40px; height: 40px; }
+.barber .off { font-size: 12px; color: var(--danger); }
 .barber .name { font-weight: 500; line-height: 1.2; }
 .barber .xp { font-size: 12px; color: var(--muted); }
 .barber.any { grid-column: 1 / -1; flex-direction: row; align-items: center; min-height: 0; }
 .barber.any .face { background: none; border: 1px dashed var(--muted); }
 .barber[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.barber[aria-pressed="true"] .face { background: var(--accent); color: var(--accent-ink); border: 0; }
+.barber[aria-pressed="true"] span.face { background: var(--accent); color: var(--accent-ink); border: 0; }
+.barber[aria-pressed="true"] img.face { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
 
 /* Прайс-список с точечными отбивками, как на сайте */
 .list { list-style: none; margin: 0; padding: 0; }
@@ -113,6 +116,25 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 .day:disabled { opacity: .35; cursor: default; }
 .day[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .day[aria-pressed="true"] .w { color: inherit; opacity: .7; }
+.day.on .d::after { content: ""; display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin: 2px auto 0; }
+.day:not(.on) .d::after { content: ""; display: block; height: 5px; margin-top: 2px; }
+
+/* График смен: месяц сеткой, отмеченные дни — цветом акцента */
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal .wd { font-size: 11px; color: var(--muted); text-align: center; text-transform: uppercase; padding-bottom: 2px; }
+.cell { aspect-ratio: 1 / 1.08; border: 1px solid var(--line); background: var(--paper); border-radius: 10px; padding: 4px 0 3px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 15px; }
+.cell .mo { font-family: var(--display); font-size: 9px; color: var(--muted); line-height: 1; min-height: 9px; }
+.cell .mate { font-family: var(--display); font-size: 9px; color: var(--muted); line-height: 1; min-height: 9px; }
+.cell.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.cell.on .mo, .cell.on .mate { color: var(--accent-ink); opacity: .75; }
+.cell.locked { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.cell.blank { visibility: hidden; }
+.shiftnote { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
+.shiftnote.off { border-color: var(--danger); }
+.shiftnote button { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 10px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1px solid var(--line); }
 .times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .time {
   border: 1px solid var(--line); background: var(--paper); border-radius: 10px; padding: 10px 0;
@@ -208,7 +230,7 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 <body>
 <header class="top">
   <div class="mark">РУСАК<small>барбершоп · с 2016</small></div>
-  <div class="where">Отрадное<br>Каргопольская, 18с1</div>
+  <div class="where">Отрадное<br>Каргопольская ул., 18 с1</div>
 </header>
 <nav class="tabs" id="tabs" role="tablist"></nav>
 <main id="view"></main>
@@ -261,6 +283,7 @@ function bookingDays() {
 // Та же логика, что у бота в schedule.free_slots; бот всё равно проверит выбор перед сохранением.
 function freeSlots(barber, minutes, day, excludeId) {
   const shop = DATA.shop;
+  if (!worksOn(barber, day)) return []; // без смены мастера в этот день нет
   const busy = ((DATA.busy[barber] || {})[day] || []).filter(b => !excludeId || b[2] !== excludeId);
   const now = moscowNow();
   const earliest = day === dayKey(now) ? now.getUTCHours() * 60 + now.getUTCMinutes() + shop.lead : -1;
@@ -278,6 +301,8 @@ function freeSlotsAny(minutes, day) {
 }
 
 const barberBy = k => DATA.shop.barbers.find(b => b.k === k);
+const worksOn = (k, day) => ((DATA.shifts || {})[k] || []).includes(day);
+const faceHtml = b => b.ph ? `<img class="face" src="${esc(b.ph)}" alt="" loading="lazy">` : `<span class="face">${esc(initials(b.n))}</span>`;
 const serviceBy = k => DATA.shop.services.find(s => s.k === k);
 const initials = name => name.split(" ").map(w => w[0]).slice(0, 2).join("");
 
@@ -305,10 +330,10 @@ function setTabs(tabs, active, onPick) {
   $("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => onPick(b.dataset.k));
 }
 
-function daysStrip(selected, hasFree) {
+function daysStrip(selected, hasFree, marked) {
   return `<div class="days">${bookingDays().map(k => {
     const d = parseDay(k), free = hasFree(k);
-    return `<button class="day" data-day="${k}" aria-pressed="${k === selected}" ${free ? "" : "disabled"}>
+    return `<button class="day ${marked && marked(k) ? "on" : ""}" data-day="${k}" aria-pressed="${k === selected}" ${free ? "" : "disabled"}>
       <div class="w">${k === dayKey(moscowNow()) ? "сег" : WD[d.getUTCDay()]}</div><div class="d">${d.getUTCDate()}</div></button>`;
   }).join("")}</div>`;
 }
@@ -377,8 +402,9 @@ function renderBook() {
   if (!moving) {
     html += `<h2>Мастер</h2><div class="barbers">${DATA.shop.barbers.map(b => `
       <button class="barber" data-barber="${b.k}" aria-pressed="${C.barber === b.k}">
-        <span class="face">${esc(initials(b.n))}</span>
-        <span><span class="name">${esc(b.n)}</span><br><span class="xp">барбер, ${esc(b.x)}</span></span></button>`).join("")}
+        ${faceHtml(b)}
+        <span><span class="name">${esc(b.n)}</span><br><span class="xp">барбер, ${esc(b.x)}</span>
+        ${bookingDays().some(d => worksOn(b.k, d)) ? "" : '<br><span class="off">пока нет смен</span>'}</span></button>`).join("")}
       <button class="barber any" data-barber="any" aria-pressed="${C.barber === "any"}">
         <span class="face">?</span><span><span class="name">Любой мастер</span><br><span class="xp">к тому, кто свободен</span></span></button>
     </div>`;
@@ -495,10 +521,9 @@ function renderMine() {
 
 function renderPrice() {
   setBar(null);
-  $("view").innerHTML = `<div class="lead"><h1>Прайс <b>Отрадного</b>.</h1><p class="sub">Цены мастеров уровня «Барбер».</p></div>
+  $("view").innerHTML = `<div class="lead"><h1>Прайс <b>Отрадного</b>.</h1><p class="sub">Цены и длительность услуг.</p></div>
     <h2>Услуги</h2><ul class="list">${DATA.shop.services.map(s => `<li class="row">
-      <span class="n">${esc(s.n)}<span class="m">${s.m} мин</span></span><span class="dots"></span><span class="p">${price(s.p)}</span></li>`).join("")}</ul>
-    <h2>Дополнительно</h2><p class="sub">${esc(DATA.shop.extra)}</p>`;
+      <span class="n">${esc(s.n)}<span class="m">${s.m} мин</span></span><span class="dots"></span><span class="p">${price(s.p)}</span></li>`).join("")}</ul>`;
 }
 
 function renderAbout() {
@@ -506,7 +531,7 @@ function renderAbout() {
   const s = DATA.shop;
   $("view").innerHTML = `<div class="lead"><h1>Мастера <b>и адрес</b>.</h1></div>
     <h2>Мастера</h2><div class="barbers">${s.barbers.map(b => `<div class="barber">
-      <span class="face">${esc(initials(b.n))}</span><span><span class="name">${esc(b.n)}</span><br><span class="xp">барбер, ${esc(b.x)}</span></span></div>`).join("")}</div>
+      ${faceHtml(b)}<span><span class="name">${esc(b.n)}</span><br><span class="xp">барбер, ${esc(b.x)}</span></span></div>`).join("")}</div>
     <h2>Как добраться</h2><div class="about">
       <p><b>${esc(s.address)}</b></p><p class="sub">${esc(s.metro)}</p>
       <p class="sub">Каждый день ${hhmm(s.open)}–${hhmm(s.close)}</p>
@@ -540,7 +565,7 @@ function renderStaff() {
     tg.BackButton.offClick(backToDay);
     if (S.view !== "day") { tg.BackButton.show(); tg.BackButton.onClick(backToDay); } else tg.BackButton.hide();
   }
-  ({ day: renderDay, card: renderCard, manual: renderManual, block: renderBlock, move: renderStaffMove })[S.view]();
+  ({ day: renderDay, card: renderCard, manual: renderManual, block: renderBlock, move: renderStaffMove, shifts: renderShifts })[S.view]();
 }
 function backToDay() { Object.assign(S, { view: "day", booking: null, service: null, time: null, start: null, len: null, error: "" }); renderStaff(); }
 const backLink = () => `<button class="back" id="back">← К расписанию</button>`;
@@ -569,20 +594,90 @@ function renderDay() {
   ].sort((a, b) => a.t.localeCompare(b.t));
   const total = items.reduce((sum, b) => sum + b.p, 0);
   $("view").innerHTML = `<div class="lead"><h1>Моё <b>расписание</b>.</h1><p class="sub">${esc(keys.map(k => barberBy(k).n).join(", "))} — чужие записи сюда не попадают.</p></div>
-    ${whoChips()}<h2>День</h2>${daysStrip(S.day, () => true)}
-    <h2>${esc(dayLabel(S.day))}</h2>
+    ${whoChips()}<h2>День</h2>${daysStrip(S.day, () => true, d => keys.some(k => worksOn(k, d)))}
+    <h2>${esc(dayLabel(S.day))}</h2>${shiftNote(keys)}
     ${rows.length ? `<ul class="agenda">${rows.map(r => `<li>${r.html}</li>`).join("")}</ul>
       <p class="sum">Записей: ${items.length} · ${price(total)}</p>` : `<p class="empty">Записей нет — день свободен.</p>`}`;
   onAll("[data-who]", el => { S.who = el.dataset.who; renderDay(); });
   onAll("[data-day]", el => { S.day = el.dataset.day; renderDay(); });
+  onAll("[data-open-shifts]", () => openShifts());
   onAll("[data-booking]", el => { S.booking = DATA.staff.items.find(b => b.id === +el.dataset.booking); S.view = "card"; renderStaff(); });
   onAll("[data-block]", el => {
     const bl = DATA.staff.blocks.find(b => b.id === +el.dataset.block);
     confirmAction(`Открыть ${bl.st}–${bl.en} для записи?`, () => send({ a: "unblock", id: bl.id }));
   });
-  setBar(`<button class="btn" id="manual">Записать клиента</button><button class="btn ghost" id="block">Закрыть время</button>`);
+  setBar(`<button class="btn" id="manual">Записать</button><button class="btn ghost" id="block">Закрыть время</button><button class="btn ghost" id="shifts">График</button>`);
+  $("shifts").onclick = () => openShifts();
   $("manual").onclick = () => { S.view = "manual"; S.service = null; S.time = null; renderStaff(); };
   $("block").onclick = () => { S.view = "block"; S.start = null; S.len = null; renderStaff(); };
+}
+
+function shiftNote(keys) {
+  const working = keys.filter(k => worksOn(k, S.day));
+  if (!working.length) return `<p class="shiftnote off">Смены нет — клиенты не могут записаться на этот день. <button data-open-shifts>Взять смену</button></p>`;
+  const who = keys.length > 1 ? " · " + working.map(staffName).join(", ") : "";
+  return `<p class="shiftnote">Смена ${hhmm(DATA.shop.open)}–${hhmm(DATA.shop.close)}${esc(who)}</p>`;
+}
+
+/* --- График смен: мастер отмечает дни, когда работает. Сохраняется одной кнопкой. --- */
+
+function shiftWindow() {
+  const start = parseDay(dayKey(moscowNow()));
+  return Array.from({ length: DATA.shop.shiftDays }, (_, i) => dayKey(new Date(start.getTime() + i * 86400000)));
+}
+function shiftBarber() { return S.who === "all" ? (S.shiftBarber || DATA.staff.own[0]) : S.who; }
+function openShifts() {
+  S.view = "shifts";
+  S.shiftSet = new Set((DATA.shifts || {})[shiftBarber()] || []);
+  S.shiftError = "";
+  renderStaff();
+}
+function hasClients(barber, day) { return DATA.staff.items.some(b => b.b === barber && b.d === day && b.up); }
+
+function renderShifts() {
+  const own = DATA.staff.own, barber = shiftBarber(), days = shiftWindow();
+  const mates = DATA.shop.barbers.filter(b => b.k !== barber);
+  const saved = new Set((DATA.shifts || {})[barber] || []);
+  const changed = days.some(d => saved.has(d) !== S.shiftSet.has(d));
+  const lead = (parseDay(days[0]).getUTCDay() + 6) % 7; // пустые клетки до первого дня, неделя с понедельника
+  let cells = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(w => `<div class="wd">${w}</div>`).join("");
+  cells += Array.from({ length: lead }, () => `<div class="cell blank"></div>`).join("");
+  cells += days.map((d, i) => {
+    const date = parseDay(d), on = S.shiftSet.has(d), locked = on && hasClients(barber, d);
+    const month = i === 0 || date.getUTCDate() === 1 ? MONTHS[date.getUTCMonth()].slice(0, 3) : "";
+    const mateList = mates.filter(m => worksOn(m.k, d));
+    const mate = mateList.map(m => m.s).join(", ");
+    return `<button class="cell ${on ? "on" : ""} ${locked ? "locked" : ""}" data-shift="${d}" aria-pressed="${on}"
+      aria-label="${esc(dayLabel(d))}${mate ? ", работает " + esc(mate) : ""}">
+      <span class="mo">${month}</span><span>${date.getUTCDate()}</span><span class="mate">${esc(mateList.map(m => initials(m.n)).join(" "))}</span></button>`;
+  }).join("");
+  const count = days.filter(d => S.shiftSet.has(d)).length;
+  $("view").innerHTML = `${backLink()}<div class="lead"><h1>График <b>смен</b>.</h1>
+    <p class="sub">Отметь дни, когда работаешь (${hhmm(DATA.shop.open)}–${hhmm(DATA.shop.close)}). В другие дни клиенты к тебе не запишутся. Работать вдвоём в один день — можно.</p></div>
+    ${own.length > 1 ? `<h2>Чей график</h2><div class="chips">${own.map(k => `<button class="chip" data-sb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>` : ""}
+    <h2>${Math.round(days.length / 7)} недели вперёд · смен: ${count}</h2><div class="cal">${cells}</div>
+    <div class="legend"><span><i style="background:var(--accent);border-color:var(--accent)"></i>моя смена</span>
+      <span><i style="box-shadow:inset 0 0 0 1.5px var(--ink)"></i>есть записи — не снять</span>
+      ${mates.map(m => `<span>${esc(initials(m.n))} — работает ${esc(m.s)}</span>`).join("")}</div>
+    <p class="error">${esc(S.shiftError)}</p>`;
+  wireBack();
+  onAll("[data-sb]", el => {
+    if (changed && !confirm("Изменения не сохранены. Переключиться?")) return;
+    S.shiftBarber = el.dataset.sb; openShifts();
+  });
+  onAll("[data-shift]", el => {
+    const d = el.dataset.shift;
+    if (S.shiftSet.has(d) && hasClients(barber, d)) {
+      S.shiftError = `На ${dayLabel(d).toLowerCase()} к тебе записаны клиенты — сначала перенеси или отмени их.`;
+    } else {
+      S.shiftSet.has(d) ? S.shiftSet.delete(d) : S.shiftSet.add(d);
+      S.shiftError = "";
+      tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
+    }
+    renderShifts();
+  });
+  setBar(`<button class="btn" id="go" ${changed ? "" : "disabled"}>${changed ? "Сохранить график" : "Изменений нет"}</button>`);
+  $("go").onclick = () => send({ a: "shifts", b: barber, days: days.filter(d => S.shiftSet.has(d)) });
 }
 
 function renderCard() {
