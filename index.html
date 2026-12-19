@@ -37,7 +37,7 @@ html, body { margin: 0; background: var(--paper); color: var(--ink); }
 body {
   font: 400 15px/1.45 var(--display);
   -webkit-font-smoothing: antialiased;
-  padding: 0 16px calc(120px + env(safe-area-inset-bottom));
+  padding: 0 16px calc(170px + env(safe-area-inset-bottom));
   max-width: 560px; margin: 0 auto;
 }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -57,12 +57,18 @@ b, strong { font-weight: 700; }
 .mark small { display: block; font-weight: 400; letter-spacing: 0.04em; font-size: 9px; margin-top: 3px; }
 .where { font-size: 12px; color: var(--muted); text-align: right; }
 
-.tabs { display: flex; gap: 4px; margin: 8px -16px 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none;
-        position: sticky; top: 0; background: var(--paper); z-index: 5; border-bottom: 1px solid var(--line); }
-.tabs::-webkit-scrollbar { display: none; }
-.tab { border: 0; background: none; padding: 12px 10px 10px; font-size: 14px; color: var(--muted);
-       border-bottom: 2px solid transparent; white-space: nowrap; }
-.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
+/* Нижнее меню разделов — под большим пальцем */
+.tabbar { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20;
+  max-width: 536px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 5px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 8px 28px rgba(0,0,0,.14); }
+.tab { position: relative; height: 52px; border: 0; background: none; border-radius: 17px; padding: 0 2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tab svg { width: 22px; height: 22px; }
+.tab[aria-selected="true"] { background: var(--paper); color: var(--ink); font-weight: 500; }
+.tab[aria-selected="true"] svg { color: var(--accent); }
+.tab .count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 9px; background: var(--accent); color: var(--accent-ink); font: 500 10px/17px var(--mono); }
 
 .lead { margin: 22px 0 4px; }
 .sub { color: var(--muted); margin: 6px 0 0; font-size: 14px; }
@@ -98,7 +104,7 @@ b, strong { font-weight: 700; }
 .row .p { font-family: var(--mono); font-size: 14px; white-space: nowrap; }
 .row.picked .n b { font-weight: 700; }
 .change { border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
-.talon, h2 { scroll-margin-top: 56px; }
+.talon, h2 { scroll-margin-top: 12px; }
 .row .m { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 button.row[aria-pressed="true"] .n { font-weight: 700; }
 button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
@@ -182,7 +188,7 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 @keyframes stamp { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
 /* Нижняя кнопка */
-.bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+.bar { position: fixed; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 14px 16px 6px;
   background: linear-gradient(to top, var(--paper) 70%, transparent); z-index: 10; }
 .bar .inner { max-width: 528px; margin: 0 auto; display: flex; gap: 8px; }
 .btn {
@@ -201,6 +207,45 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 .card .acts { display: flex; gap: 8px; margin-top: 12px; }
 .card .acts button { flex: 1; border: 1px solid var(--line); background: none; border-radius: 10px; padding: 9px; font-size: 14px; }
 .card .acts .cancel { color: var(--danger); }
+.card.gone { border-style: dashed; }
+.card.gone .when, .card.gone .meta { opacity: .55; }
+
+/* Ближайшая запись — крупно, тем же талоном, что и при записи */
+.next { margin-top: 22px; }
+.next .big { display: flex; gap: 14px; align-items: center; padding: 6px 0 10px; }
+.next .big .face { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: var(--surface);
+  display: grid; place-items: center; font-family: var(--display); font-weight: 700; flex: none; }
+.next .big .d { font-family: var(--display); font-size: 15px; }
+.next .big .t { font-size: 34px; line-height: 1.05; font-weight: 500; }
+.next .acts { display: flex; gap: 8px; margin-top: 12px; font-family: var(--display); }
+.next .acts button { flex: 1; border: 1px solid var(--line); background: none; border-radius: 10px; padding: 10px; font-size: 14px; }
+.next .acts .cancel { color: var(--danger); }
+
+/* История визитов */
+.hist .row { align-items: center; }
+.hist .when2 { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.again { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 5px 11px; font-size: 13px; flex: none; }
+
+/* «Повторить запись» на главной */
+.repeat { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 12px; width: 100%; text-align: left;
+  border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
+.repeat .face { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--surface); flex: none;
+  display: grid; place-items: center; font-weight: 700; }
+.repeat .txt { flex: 1; min-width: 0; line-height: 1.25; }
+.repeat small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.repeat .what { font-weight: 700; }
+.repeat .who { display: block; font-size: 13px; color: var(--muted); }
+.repeat .go { background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 9px 12px; font-weight: 500; font-size: 14px; flex: none; }
+
+/* Рабочие дни мастера */
+.barber .when3 { font-size: 12px; color: var(--muted); }
+.shiftdays { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.shiftdays span { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
+.shiftdays span.today { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* Данные в кнопке старше свежего расписания */
+.stale { border: 1px dashed var(--accent); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 14px; }
+.stale button { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; color: var(--ink); font-weight: 500; }
 
 /* Барбер: день по часам */
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -232,9 +277,9 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
   <div class="mark">РУСАК<small>барбершоп · с 2016</small></div>
   <div class="where">Отрадное<br>Каргопольская ул., 18 с1</div>
 </header>
-<nav class="tabs" id="tabs" role="tablist"></nav>
 <main id="view"></main>
 <div class="bar hidden" id="bar"><div class="inner" id="barInner"></div></div>
+<nav class="tabbar" id="tabs" role="tablist" aria-label="Разделы"></nav>
 
 <script>
 "use strict";
@@ -255,6 +300,32 @@ function decode(text) {
 }
 let DATA = null;
 try { DATA = decode(new URLSearchParams(location.search).get("d") || ""); } catch (e) { DATA = null; }
+const LINK_GEN = DATA && DATA.gen || 0; // когда бот собрал ссылку (секунды)
+let FRESH = false;                      // занятость и смены взяты из свежего файла, а не из ссылки
+let FEED_DONE = false;                  // попытка взять свежий файл закончилась (удачно или нет)
+const STALE_LINK_SECONDS = 6 * 3600;
+// Свежий файл не достался, а кнопке в чате уже много часов — предложим обновить её.
+const linkIsStale = () => FEED_DONE && !FRESH && Date.now() / 1000 - LINK_GEN > STALE_LINK_SECONDS;
+
+// Свежее расписание с GitHub (бот публикует его при каждом изменении). Берём, только если оно новее ссылки.
+async function loadFeed() {
+  for (const url of (DATA.shop.feed || [])) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6000);
+      const headers = url.includes("api.github.com") ? { Accept: "application/vnd.github.raw" } : {};
+      const r = await fetch(url, { headers, signal: ctrl.signal, cache: "no-store" });
+      clearTimeout(timer);
+      if (!r.ok) continue;
+      const feed = await r.json();
+      if (!feed || !feed.busy || !feed.shifts || !(feed.gen > LINK_GEN)) return false;
+      Object.assign(DATA, { busy: feed.busy, shifts: feed.shifts, gen: feed.gen });
+      FRESH = true;
+      return true;
+    } catch (e) { /* следующий источник */ }
+  }
+  return false;
+}
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -280,11 +351,16 @@ function bookingDays() {
   return Array.from({ length: DATA.shop.days }, (_, i) => dayKey(new Date(start.getTime() + i * 86400000)));
 }
 
+// Интервал занятости [начало, конец] — это запись bk? Номеров записей в общем расписании нет, узнаём по времени.
+const isBooking = (iv, bk) => iv[0] === toMin(bk.t) && iv[1] === toMin(bk.t) + bk.m;
+
 // Та же логика, что у бота в schedule.free_slots; бот всё равно проверит выбор перед сохранением.
-function freeSlots(barber, minutes, day, excludeId) {
+// exclude — переносимая запись: её собственное время считаем свободным.
+function freeSlots(barber, minutes, day, exclude) {
   const shop = DATA.shop;
   if (!worksOn(barber, day)) return []; // без смены мастера в этот день нет
-  const busy = ((DATA.busy[barber] || {})[day] || []).filter(b => !excludeId || b[2] !== excludeId);
+  const busy = ((DATA.busy[barber] || {})[day] || [])
+    .filter(iv => !(exclude && exclude.b === barber && exclude.d === day && isBooking(iv, exclude)));
   const now = moscowNow();
   const earliest = day === dayKey(now) ? now.getUTCHours() * 60 + now.getUTCMinutes() + shop.lead : -1;
   const slots = [];
@@ -302,6 +378,17 @@ function freeSlotsAny(minutes, day) {
 
 const barberBy = k => DATA.shop.barbers.find(b => b.k === k);
 const worksOn = (k, day) => ((DATA.shifts || {})[k] || []).includes(day);
+// Ближайшие смены мастера, начиная с сегодня
+const nextShifts = (k, limit) => ((DATA.shifts || {})[k] || []).filter(d => d >= dayKey(moscowNow())).sort().slice(0, limit);
+function shortDay(key) {
+  const d = parseDay(key), today = dayKey(moscowNow());
+  if (key === today) return "сегодня";
+  if (key === dayKey(new Date(parseDay(today).getTime() + 86400000))) return "завтра";
+  return `${WD[d.getUTCDay()].toLowerCase()} ${d.getUTCDate()}`;
+}
+// Начало и конец записи на «московских» часах — в той же шкале, что moscowNow()
+const startAt = b => parseDay(b.d).getTime() + toMin(b.t) * 60000;
+const endAt = b => startAt(b) + b.m * 60000;
 const faceHtml = b => b.ph ? `<img class="face" src="${esc(b.ph)}" alt="" loading="lazy">` : `<span class="face">${esc(initials(b.n))}</span>`;
 const serviceBy = k => DATA.shop.services.find(s => s.k === k);
 const initials = name => name.split(" ").map(w => w[0]).slice(0, 2).join("");
@@ -324,11 +411,29 @@ function setBar(html) {
   $("bar").classList.toggle("hidden", !html);
   $("barInner").innerHTML = html || "";
 }
+const ICON_PATHS = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  list: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  price: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.9-3.6 3.4-5.5 6.5-5.5s5.6 1.9 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.8c1.5.8 2.5 2.5 3 5.2"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  grid: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9 9v12M15 9v12M3 15h18"/>',
+};
+const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
+
+// tabs: [[ключ, подпись, иконка, счётчик], ...]
 function setTabs(tabs, active, onPick) {
-  $("tabs").innerHTML = tabs.map(([k, label]) =>
-    `<button class="tab" role="tab" data-k="${k}" aria-selected="${k === active}">${label}</button>`).join("");
-  $("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => onPick(b.dataset.k));
+  $("tabs").innerHTML = tabs.map(([k, label, ic, count]) =>
+    `<button class="tab" role="tab" data-k="${k}" aria-selected="${k === active}">${icon(ic)}<span>${label}</span>${count ? `<span class="count">${count}</span>` : ""}</button>`).join("");
+  $("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => {
+    tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
+    onPick(b.dataset.k);
+  });
 }
+const refreshLink = text => `<p class="stale">${text} <button data-refresh>Обновить</button></p>`;
+function wireRefresh() { onAll("[data-refresh]", () => send({ a: "refresh" })); }
 
 function daysStrip(selected, hasFree, marked) {
   return `<div class="days">${bookingDays().map(k => {
@@ -362,9 +467,33 @@ function startMove(b) {
   Object.assign(C, { tab: "book", moveId: b.id, moveFrom: b, barber: b.b, service: b.s, day: null, time: null });
 }
 
+// Все записи клиента, разложенные по времени «сейчас»: закончившаяся запись сама уходит в историю.
+function myBookings() {
+  const now = moscowNow().getTime(), seen = new Set(), all = [];
+  [...DATA.me.mine, ...(DATA.me.past || [])].forEach(b => { if (!seen.has(b.id)) { seen.add(b.id); all.push(b); } });
+  return {
+    now,
+    upcoming: all.filter(b => endAt(b) > now).sort((a, b) => startAt(a) - startAt(b)),
+    history: all.filter(b => endAt(b) <= now).sort((a, b) => startAt(b) - startAt(a)),
+  };
+}
+// Свежее расписание уже не знает о записи: мастер отменил или перенёс её после того, как бот прислал кнопку.
+const isGone = b => FRESH && !((DATA.busy[b.b] || {})[b.d] || []).some(iv => isBooking(iv, b));
+const canRepeat = b => b && barberBy(b.b) && serviceBy(b.s);
+function lastVisit() {
+  const { upcoming, history } = myBookings();
+  return [history[0], upcoming[upcoming.length - 1]].find(canRepeat) || null;
+}
+function repeatFrom(b) {
+  Object.assign(C, { tab: "book", barber: b.b, service: b.s, pickService: false, day: null, time: null, error: "" });
+  renderClient();
+  scrollTo_("dayTitle");
+}
+
 function renderClient() {
-  const tabs = [["book", C.moveId ? "Перенос" : "Запись"], ["mine", `Мои записи${DATA.me.mine.length ? " · " + DATA.me.mine.length : ""}`],
-                ["price", "Прайс"], ["about", "Мастера и адрес"]];
+  const count = myBookings().upcoming.filter(b => !isGone(b)).length;
+  const tabs = [["book", C.moveId ? "Перенос" : "Главная", "home"], ["mine", "Записи", "list", count],
+                ["price", "Прайс", "price"], ["about", "Мастера", "people"]];
   setTabs(tabs, C.tab, k => { C.tab = k; renderClient(); window.scrollTo(0, 0); });
   ({ book: renderBook, mine: renderMine, price: renderPrice, about: renderAbout })[C.tab]();
   if (tg && tg.BackButton) {
@@ -385,26 +514,43 @@ function minutesOf() {
 function slotsFor(day) {
   const m = minutesOf();
   if (!m || !C.barber) return [];
-  return C.barber === "any" ? freeSlotsAny(m, day) : freeSlots(C.barber, m, day, C.moveId);
+  return C.barber === "any" ? freeSlotsAny(m, day) : freeSlots(C.barber, m, day, C.moveFrom);
 }
 function nearest() {
   for (const d of bookingDays()) { const s = slotsFor(d); if (s.length) return [d, s[0]]; }
   return null;
 }
 
+function shiftLine(k) {
+  const next = nextShifts(k, 1)[0];
+  if (!next || !bookingDays().includes(next)) return '<br><span class="off">пока нет смен</span>';
+  return `<br><span class="when3">${next === dayKey(moscowNow()) ? "работает сегодня" : "ближайшая смена — " + esc(shortDay(next))}</span>`;
+}
+
 function renderBook() {
   const v = $("view");
   const moving = !!C.moveId;
+  // Свежее расписание могло занять уже выбранное время
+  if (C.day && C.time && !slotsFor(C.day).includes(C.time)) { C.time = null; C.error = "Это время уже заняли — выбери другое."; }
   let html = moving
     ? `<div class="lead"><h1>Перенос <b>записи</b>.</h1><p class="sub">Было: ${esc(dayLabel(C.moveFrom.d).toLowerCase())}, ${C.moveFrom.t}. Мастер и услуга те же — выбери новое время.</p></div>`
     : `<div class="lead"><h1>Запишись <b>к мастеру</b>.</h1><p class="sub">Без звонков и SMS — запись сразу подтверждена.</p></div>`;
+  if (linkIsStale()) html += refreshLink("Расписание в кнопке могло устареть.");
+
+  const last = !moving && !C.barber ? lastVisit() : null;
+  if (last) {
+    const br = barberBy(last.b), sv = serviceBy(last.s);
+    html += `<button class="repeat" id="repeat">${faceHtml(br)}<span class="txt"><small>Повторить запись</small>
+      <span class="what">${esc(sv.n)}</span><span class="who">${esc(br.n)} · ${price(sv.p)}</span></span>
+      <span class="go">Выбрать время</span></button>`;
+  }
 
   if (!moving) {
     html += `<h2>Мастер</h2><div class="barbers">${DATA.shop.barbers.map(b => `
       <button class="barber" data-barber="${b.k}" aria-pressed="${C.barber === b.k}">
         ${faceHtml(b)}
         <span><span class="name">${esc(b.n)}</span><br><span class="xp">барбер, ${esc(b.x)}</span>
-        ${bookingDays().some(d => worksOn(b.k, d)) ? "" : '<br><span class="off">пока нет смен</span>'}</span></button>`).join("")}
+        ${shiftLine(b.k)}</span></button>`).join("")}
       <button class="barber any" data-barber="any" aria-pressed="${C.barber === "any"}">
         <span class="face">?</span><span><span class="name">Любой мастер</span><br><span class="xp">к тому, кто свободен</span></span></button>
     </div>`;
@@ -448,6 +594,8 @@ function renderBook() {
   onAll("[data-service]", el => { Object.assign(C, { service: el.dataset.service, pickService: false, day: null, time: null, error: "" }); renderBook(); scrollTo_("dayTitle"); });
   onAll("[data-day]", el => { Object.assign(C, { day: el.dataset.day, time: null, error: "" }); renderBook(); scrollTo_("timeTitle"); });
   onAll("[data-time]", el => { C.time = el.dataset.time; C.error = ""; renderBook(); scrollTo_("talon"); });
+  if ($("repeat")) $("repeat").onclick = () => repeatFrom(last);
+  wireRefresh();
   if ($("near")) $("near").onclick = () => { const n = nearest(); Object.assign(C, { day: n[0], time: n[1] }); renderBook(); scrollTo_("talon"); };
   if ($("changeService")) $("changeService").onclick = () => { C.pickService = true; renderBook(); scrollTo_("services"); };
   if ($("name")) $("name").oninput = e => { C.name = e.target.value; };
@@ -497,24 +645,59 @@ function submitBooking() {
   send(payload);
 }
 
+function nextCard(b, now) {
+  const br = barberBy(b.b), started = startAt(b) <= now;
+  const line = (k, v) => `<div class="line"><span class="k">${k}</span><span class="dots"></span><span class="v">${v}</span></div>`;
+  return `<section class="talon next" aria-label="Ближайшая запись">
+    <div class="head"><span>${started ? "идёт сейчас" : "ближайшая запись"}</span><span>№ ${b.id}</span></div>
+    <div class="big">${br ? faceHtml(br) : ""}<div><div class="d">${esc(dayLabel(b.d))}</div><div class="t">${b.t}</div></div></div>
+    ${line("Мастер", esc(br ? br.n : ""))}${line("Услуга", esc(b.sn))}${line("Время", `${b.t}–${hhmm(toMin(b.t) + b.m)}`)}
+    <div class="line total"><span class="k">Итого</span><span class="dots"></span><span class="v">${price(b.p)}</span></div>
+    ${started ? "" : `<div class="acts"><button data-move="${b.id}">Перенести</button><button class="cancel" data-cancel="${b.id}">Отменить</button></div>`}
+  </section>`;
+}
+
+function bookingCard(b, now, gone) {
+  const acts = !gone && startAt(b) > now
+    ? `<div class="acts"><button data-move="${b.id}">Перенести</button><button class="cancel" data-cancel="${b.id}">Отменить</button></div>` : "";
+  return `<article class="card ${gone ? "gone" : ""}">
+      <div class="when">${esc(dayLabel(b.d))}, <span class="t">${b.t}</span>${gone ? '<span class="badge">изменена</span>' : ""}</div>
+      <div class="meta">${esc(barberBy(b.b) ? barberBy(b.b).n : "")} · ${esc(b.sn)} · ${price(b.p)}</div>${acts}
+    </article>`;
+}
+
 function renderMine() {
-  const items = DATA.me.mine;
   setBar(null);
-  if (!items.length) {
-    $("view").innerHTML = `<div class="lead"><h1>Записей <b>пока нет</b>.</h1><p class="sub">Выбери мастера и время на вкладке «Запись».</p></div>`;
+  const { upcoming, history, now } = myBookings();
+  const live = upcoming.filter(b => !isGone(b)), gone = upcoming.filter(isGone);
+  if (!upcoming.length && !history.length) {
+    $("view").innerHTML = `<div class="lead"><h1>Записей <b>пока нет</b>.</h1><p class="sub">Выбери мастера и время на главной.</p></div>`;
     setBar(`<button class="btn" id="toBook">Записаться</button>`);
     $("toBook").onclick = () => { C.tab = "book"; renderClient(); };
     return;
   }
-  $("view").innerHTML = `<div class="lead"><h1>Мои <b>записи</b>.</h1></div><h2>Предстоящие</h2>` + items.map(b => `
-    <article class="card">
-      <div class="when">${esc(dayLabel(b.d))}, <span class="t">${b.t}</span></div>
-      <div class="meta">${esc(barberBy(b.b) ? barberBy(b.b).n : "")} · ${esc(b.sn)} · ${price(b.p)}</div>
-      <div class="acts"><button data-move="${b.id}">Перенести</button><button class="cancel" data-cancel="${b.id}">Отменить</button></div>
-    </article>`).join("");
-  onAll("[data-move]", el => { startMove(items.find(b => b.id === +el.dataset.move)); renderClient(); });
+  let html = `<div class="lead"><h1>Мои <b>записи</b>.</h1></div>`;
+  if (gone.length) html += refreshLink("Мастер изменил запись после того, как пришла кнопка.");
+  if (live.length) {
+    const [first, ...rest] = live;
+    html += nextCard(first, now);
+    if (rest.length) html += `<h2>Ещё записи</h2>` + rest.map(b => bookingCard(b, now, false)).join("");
+  } else {
+    html += `<p class="sub" style="margin-top:14px">Предстоящих записей нет.</p>`;
+    setBar(`<button class="btn" id="toBook">Записаться</button>`);
+  }
+  if (gone.length) html += `<h2>Изменены</h2>` + gone.map(b => bookingCard(b, now, true)).join("");
+  if (history.length) html += `<h2>История</h2><ul class="list hist">${history.map(b => `<li class="row">
+      <span class="n">${esc(b.sn)}<span class="m">${esc(shortDay(b.d))}, ${b.t} · ${esc(barberBy(b.b) ? barberBy(b.b).s : "")} · ${price(b.p)}</span></span>
+      <span class="dots"></span>${canRepeat(b) ? `<button class="again" data-again="${b.id}">Повторить</button>` : ""}</li>`).join("")}</ul>`;
+  $("view").innerHTML = html;
+  if ($("toBook")) $("toBook").onclick = () => { C.tab = "book"; renderClient(); };
+  wireRefresh();
+  const all = [...upcoming, ...history];
+  onAll("[data-again]", el => repeatFrom(all.find(b => b.id === +el.dataset.again)));
+  onAll("[data-move]", el => { startMove(all.find(b => b.id === +el.dataset.move)); renderClient(); window.scrollTo(0, 0); });
   onAll("[data-cancel]", el => {
-    const b = items.find(x => x.id === +el.dataset.cancel);
+    const b = all.find(x => x.id === +el.dataset.cancel);
     confirmAction(`Отменить запись на ${dayLabel(b.d).toLowerCase()}, ${b.t}?`, () => send({ a: "cancel", id: b.id }));
   });
 }
@@ -526,12 +709,20 @@ function renderPrice() {
       <span class="n">${esc(s.n)}<span class="m">${s.m} мин</span></span><span class="dots"></span><span class="p">${price(s.p)}</span></li>`).join("")}</ul>`;
 }
 
+function workDays(k) {
+  const days = nextShifts(k, 6), today = dayKey(moscowNow());
+  if (!days.length) return '<span class="off">пока нет смен</span>';
+  return `<span><span class="when3">Рабочие дни</span><span class="shiftdays">${days.map(d =>
+    `<span class="${d === today ? "today" : ""}">${esc(shortDay(d))}</span>`).join("")}</span></span>`;
+}
+
 function renderAbout() {
   setBar(null);
   const s = DATA.shop;
   $("view").innerHTML = `<div class="lead"><h1>Мастера <b>и адрес</b>.</h1></div>
     <h2>Мастера</h2><div class="barbers">${s.barbers.map(b => `<div class="barber">
-      ${faceHtml(b)}<span><span class="name">${esc(b.n)}</span><br><span class="xp">барбер, ${esc(b.x)}</span></span></div>`).join("")}</div>
+      ${faceHtml(b)}<span><span class="name">${esc(b.n)}</span><br><span class="xp">барбер, ${esc(b.x)}</span></span>
+      ${workDays(b.k)}</div>`).join("")}</div>
     <h2>Как добраться</h2><div class="about">
       <p><b>${esc(s.address)}</b></p><p class="sub">${esc(s.metro)}</p>
       <p class="sub">Каждый день ${hhmm(s.open)}–${hhmm(s.close)}</p>
@@ -558,14 +749,24 @@ function startStaff() {
 function ownKeys() { return S.who === "all" ? DATA.staff.own : [S.who]; }
 function staffName(k) { return barberBy(k) ? barberBy(k).s : k; }
 
+const STAFF_TAB = { day: "day", card: "day", move: "day", manual: "manual", block: "block", shifts: "shifts" };
+
 function renderStaff() {
-  $("tabs").innerHTML = "";
-  $("tabs").style.display = "none";
+  setTabs([["day", "Расписание", "calendar"], ["manual", "Записать", "plus"], ["block", "Закрыть", "lock"], ["shifts", "График", "grid"]],
+    STAFF_TAB[S.view], pickStaffTab);
   if (tg && tg.BackButton) {
     tg.BackButton.offClick(backToDay);
-    if (S.view !== "day") { tg.BackButton.show(); tg.BackButton.onClick(backToDay); } else tg.BackButton.hide();
+    // «Назад» — только из карточки записи и переноса; остальное — разделы нижнего меню
+    if (S.view === "card" || S.view === "move") { tg.BackButton.show(); tg.BackButton.onClick(backToDay); } else tg.BackButton.hide();
   }
   ({ day: renderDay, card: renderCard, manual: renderManual, block: renderBlock, move: renderStaffMove, shifts: renderShifts })[S.view]();
+}
+function pickStaffTab(k) {
+  if (S.view === "shifts" && shiftsChanged() && !confirm("Изменения графика не сохранены. Уйти без сохранения?")) return;
+  window.scrollTo(0, 0);
+  if (k === "shifts") { openShifts(); return; }
+  Object.assign(S, { view: k, booking: null, service: null, time: null, start: null, len: null, error: "" });
+  renderStaff();
 }
 function backToDay() { Object.assign(S, { view: "day", booking: null, service: null, time: null, start: null, len: null, error: "" }); renderStaff(); }
 const backLink = () => `<button class="back" id="back">← К расписанию</button>`;
@@ -586,16 +787,27 @@ function renderDay() {
   const rows = [
     ...items.map(b => ({ t: b.t, html: `<button class="slot ${b.up ? "" : "past"}" data-booking="${b.id}">
         <span class="t">${b.t}<small>${hhmm(toMin(b.t) + b.m)}</small></span>
-        <span><span class="what">${esc(b.sn)}${b.src === "manual" ? '<span class="badge">вручную</span>' : ""}</span><br>
+        <span><span class="what">${esc(b.sn)}${b.src === "manual" ? '<span class="badge">вручную</span>' : ""}${isGone(b) ? '<span class="badge">изменена</span>' : ""}</span><br>
         <span class="who">${esc(b.n || "без имени")}${several ? " · " + esc(staffName(b.b)) : ""}</span></span></button>` })),
     ...blocks.map(bl => ({ t: bl.st, html: `<button class="slot block" data-block="${bl.id}">
         <span class="t">${bl.st}<small>${bl.en}</small></span>
         <span><span class="what">Закрыто${several ? " · " + esc(staffName(bl.b)) : ""}</span><br><span class="who">нажми, чтобы открыть</span></span></button>` })),
   ].sort((a, b) => a.t.localeCompare(b.t));
+  // Свежее расписание знает больше, чем кнопка: новые записи (без имён) и записи, которые уже отменили или перенесли.
+  const unknown = !FRESH ? [] : keys.flatMap(k => ((DATA.busy[k] || {})[S.day] || [])
+    .filter(iv => !items.some(b => b.b === k && isBooking(iv, b)) &&
+                  !blocks.some(bl => bl.b === k && iv[0] === toMin(bl.st) && iv[1] === toMin(bl.en)))
+    .map(iv => ({ k, iv })));
+  rows.push(...unknown.map(({ k, iv }) => ({ t: hhmm(iv[0]), html: `<div class="slot block">
+      <span class="t">${hhmm(iv[0])}<small>${hhmm(iv[1])}</small></span>
+      <span><span class="what">Новая запись</span><br><span class="who">обнови, чтобы увидеть${several ? " · " + esc(staffName(k)) : ""}</span></span></div>` })));
+  rows.sort((a, b) => a.t.localeCompare(b.t));
+  const drift = unknown.length > 0 || items.some(isGone);
   const total = items.reduce((sum, b) => sum + b.p, 0);
   $("view").innerHTML = `<div class="lead"><h1>Моё <b>расписание</b>.</h1><p class="sub">${esc(keys.map(k => barberBy(k).n).join(", "))} — чужие записи сюда не попадают.</p></div>
+    ${linkIsStale() ? refreshLink("Расписание в кнопке могло устареть.") : ""}
     ${whoChips()}<h2>День</h2>${daysStrip(S.day, () => true, d => keys.some(k => worksOn(k, d)))}
-    <h2>${esc(dayLabel(S.day))}</h2>${shiftNote(keys)}
+    <h2>${esc(dayLabel(S.day))}</h2>${shiftNote(keys)}${drift ? refreshLink("После открытия расписание изменилось.") : ""}
     ${rows.length ? `<ul class="agenda">${rows.map(r => `<li>${r.html}</li>`).join("")}</ul>
       <p class="sum">Записей: ${items.length} · ${price(total)}</p>` : `<p class="empty">Записей нет — день свободен.</p>`}`;
   onAll("[data-who]", el => { S.who = el.dataset.who; renderDay(); });
@@ -606,10 +818,8 @@ function renderDay() {
     const bl = DATA.staff.blocks.find(b => b.id === +el.dataset.block);
     confirmAction(`Открыть ${bl.st}–${bl.en} для записи?`, () => send({ a: "unblock", id: bl.id }));
   });
-  setBar(`<button class="btn" id="manual">Записать</button><button class="btn ghost" id="block">Закрыть время</button><button class="btn ghost" id="shifts">График</button>`);
-  $("shifts").onclick = () => openShifts();
-  $("manual").onclick = () => { S.view = "manual"; S.service = null; S.time = null; renderStaff(); };
-  $("block").onclick = () => { S.view = "block"; S.start = null; S.len = null; renderStaff(); };
+  wireRefresh();
+  setBar(null);
 }
 
 function shiftNote(keys) {
@@ -632,13 +842,16 @@ function openShifts() {
   S.shiftError = "";
   renderStaff();
 }
+function shiftsChanged() {
+  const saved = new Set((DATA.shifts || {})[shiftBarber()] || []);
+  return shiftWindow().some(d => saved.has(d) !== S.shiftSet.has(d));
+}
 function hasClients(barber, day) { return DATA.staff.items.some(b => b.b === barber && b.d === day && b.up); }
 
 function renderShifts() {
   const own = DATA.staff.own, barber = shiftBarber(), days = shiftWindow();
   const mates = DATA.shop.barbers.filter(b => b.k !== barber);
-  const saved = new Set((DATA.shifts || {})[barber] || []);
-  const changed = days.some(d => saved.has(d) !== S.shiftSet.has(d));
+  const changed = shiftsChanged();
   const lead = (parseDay(days[0]).getUTCDay() + 6) % 7; // пустые клетки до первого дня, неделя с понедельника
   let cells = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(w => `<div class="wd">${w}</div>`).join("");
   cells += Array.from({ length: lead }, () => `<div class="cell blank"></div>`).join("");
@@ -652,7 +865,7 @@ function renderShifts() {
       <span class="mo">${month}</span><span>${date.getUTCDate()}</span><span class="mate">${esc(mateList.map(m => initials(m.n)).join(" "))}</span></button>`;
   }).join("");
   const count = days.filter(d => S.shiftSet.has(d)).length;
-  $("view").innerHTML = `${backLink()}<div class="lead"><h1>График <b>смен</b>.</h1>
+  $("view").innerHTML = `<div class="lead"><h1>График <b>смен</b>.</h1>
     <p class="sub">Отметь дни, когда работаешь (${hhmm(DATA.shop.open)}–${hhmm(DATA.shop.close)}). В другие дни клиенты к тебе не запишутся. Работать вдвоём в один день — можно.</p></div>
     ${own.length > 1 ? `<h2>Чей график</h2><div class="chips">${own.map(k => `<button class="chip" data-sb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>` : ""}
     <h2>${Math.round(days.length / 7)} недели вперёд · смен: ${count}</h2><div class="cal">${cells}</div>
@@ -700,10 +913,10 @@ function renderCard() {
 
 function renderStaffMove() {
   const b = S.booking;
-  const slots = freeSlots(b.b, b.m, S.day, b.id);
+  const slots = freeSlots(b.b, b.m, S.day, b);
   $("view").innerHTML = `${backLink()}<div class="lead"><h1>Перенос <b>записи</b>.</h1>
     <p class="sub">${esc(b.n || "Клиент")} · ${esc(b.sn)}. Было: ${esc(dayLabel(b.d).toLowerCase())}, ${b.t}.</p></div>
-    <h2>День</h2>${daysStrip(S.day, d => freeSlots(b.b, b.m, d, b.id).length > 0)}
+    <h2>День</h2>${daysStrip(S.day, d => freeSlots(b.b, b.m, d, b).length > 0)}
     <h2>Время</h2>${timesGrid(slots, S.time)}`;
   wireBack();
   onAll("[data-day]", el => { S.day = el.dataset.day; S.time = null; renderStaffMove(); });
@@ -718,7 +931,7 @@ function renderManual() {
   const own = DATA.staff.own;
   const barber = manualBarber();
   const s = serviceBy(S.service);
-  let html = `${backLink()}<div class="lead"><h1>Записать <b>клиента</b>.</h1><p class="sub">Для тех, кто позвонил или зашёл сам — время сразу пропадёт из свободных.</p></div>`;
+  let html = `<div class="lead"><h1>Записать <b>клиента</b>.</h1><p class="sub">Для тех, кто позвонил или зашёл сам — время сразу пропадёт из свободных.</p></div>`;
   if (own.length > 1) html += `<h2>К кому</h2><div class="chips">${own.map(k => `<button class="chip" data-mb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>`;
   html += `<h2>Услуга</h2><ul class="list">${DATA.shop.services.map(x => `<li><button class="row" data-service="${x.k}" aria-pressed="${S.service === x.k}">
     <span class="n">${esc(x.n)}<span class="m">${x.m} мин</span></span><span class="dots"></span><span class="p">${price(x.p)}</span></button></li>`).join("")}</ul>`;
@@ -754,7 +967,7 @@ function renderBlock() {
   const starts = [];
   for (let m = shop.open; m < shop.close; m += shop.step) if (!isToday || m + shop.step > nowMin) starts.push(hhmm(m));
   const lens = [["60", "1 час"], ["120", "2 часа"], ["rest", "До конца дня"]];
-  let html = `${backLink()}<div class="lead"><h1>Закрыть <b>время</b>.</h1><p class="sub">Перерыв или выходной — клиенты не смогут записаться.</p></div>`;
+  let html = `<div class="lead"><h1>Закрыть <b>время</b>.</h1><p class="sub">Перерыв или выходной — клиенты не смогут записаться.</p></div>`;
   if (own.length > 1) html += `<h2>Чьё время</h2><div class="chips">${own.map(k => `<button class="chip" data-mb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>`;
   html += `<h2>День</h2>${daysStrip(S.day, () => true)}
     <h2>Сколько</h2><div class="chips"><button class="chip" data-start="day" aria-pressed="${S.start === "day"}">Весь день</button></div>
@@ -780,8 +993,16 @@ function renderBlock() {
 if (!DATA || !DATA.shop) {
   $("tabs").style.display = "none";
   $("view").innerHTML = `<p class="notice">Открой запись кнопкой «✂️ Записаться» в чате с ботом.</p>`;
-} else if (DATA.staff) startStaff();
-else startClient();
+} else {
+  DATA.staff ? startStaff() : startClient();
+  loadFeed().then(changed => {
+    FEED_DONE = true;
+    // Не перерисовываем под пальцами, пока человек печатает имя или телефон
+    if ((changed || linkIsStale()) && !(document.activeElement && document.activeElement.tagName === "INPUT")) {
+      DATA.staff ? renderStaff() : renderClient();
+    }
+  });
+}
 </script>
 </body>
 </html>
