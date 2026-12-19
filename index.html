@@ -18,6 +18,7 @@
   --accent: #A28B83;
   --accent-ink: #141414;
   --danger: #A8402F;
+  --good: #3E7D57;
   --display: "Onest", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --radius: 14px;
@@ -31,6 +32,7 @@
   --accent: #A28B83;
   --accent-ink: #141414;
   --danger: #E07A68;
+  --good: #7CC497;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--paper); color: var(--ink); }
@@ -243,6 +245,31 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 .shiftdays span { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
 .shiftdays span.today { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
+/* Расчёт зарплаты */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface); border-radius: 14px; margin-top: 18px; }
+.seg button { border: 0; background: none; border-radius: 10px; padding: 10px 0; font-size: 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 500; }
+.periodnav { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.periodnav b { font-weight: 500; }
+.periodnav button { border: 1px solid var(--line); background: none; border-radius: 10px; width: 40px; height: 36px; font-size: 18px; }
+.periodnav button:disabled { opacity: .3; cursor: default; }
+.range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.range input { width: 100%; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 10px; padding: 9px; font: inherit; }
+.bignum { font-family: var(--mono); font-size: 40px; font-weight: 500; line-height: 1.1; margin: 4px 0 6px; letter-spacing: -.02em; }
+.kpi { list-style: none; margin: 0; padding: 0; }
+.kpi li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.kpi .k { font-size: 14px; }
+.kpi .k small { display: block; color: var(--muted); font-size: 12px; }
+.kpi .v { font-family: var(--mono); font-size: 17px; font-weight: 500; white-space: nowrap; text-align: right; }
+.kpi .v small { display: block; font-size: 12px; font-weight: 400; }
+.delta.up { color: var(--good); }
+.delta.down { color: var(--danger); }
+.delta.same { color: var(--muted); }
+.payout { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.payout .d { flex: 1; color: var(--muted); font-size: 14px; }
+.payout .a { font-family: var(--mono); }
+.payout button { border: 0; background: none; color: var(--muted); font-size: 18px; padding: 0 4px; }
+
 /* Данные в кнопке старше свежего расписания */
 .stale { border: 1px dashed var(--accent); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 14px; }
 .stale button { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; color: var(--ink); font-weight: 500; }
@@ -420,6 +447,7 @@ const ICON_PATHS = {
   plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   grid: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9 9v12M15 9v12M3 15h18"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
 
@@ -435,11 +463,11 @@ function setTabs(tabs, active, onPick) {
 const refreshLink = text => `<p class="stale">${text} <button data-refresh>Обновить</button></p>`;
 function wireRefresh() { onAll("[data-refresh]", () => send({ a: "refresh" })); }
 
-function daysStrip(selected, hasFree, marked) {
-  return `<div class="days">${bookingDays().map(k => {
+function daysStrip(selected, hasFree, marked, days) {
+  return `<div class="days">${(days || bookingDays()).map(k => {
     const d = parseDay(k), free = hasFree(k);
     return `<button class="day ${marked && marked(k) ? "on" : ""}" data-day="${k}" aria-pressed="${k === selected}" ${free ? "" : "disabled"}>
-      <div class="w">${k === dayKey(moscowNow()) ? "сег" : WD[d.getUTCDay()]}</div><div class="d">${d.getUTCDate()}</div></button>`;
+      <div class="w">${k === dayKey(moscowNow()) ? "сег" : k < dayKey(moscowNow()) ? "вчр" : WD[d.getUTCDay()]}</div><div class="d">${d.getUTCDate()}</div></button>`;
   }).join("")}</div>`;
 }
 function timesGrid(slots, selected) {
@@ -737,6 +765,12 @@ const S = { view: "day", day: null, who: null, booking: null, service: null, tim
 
 function startStaff() {
   const st = DATA.staff;
+  // Бот шлёт записи коротко (см. webapp_data._staff_booking) — дополняем: название услуги из прайса, началась ли запись
+  st.items.forEach(b => {
+    b.sn = b.sn || (serviceBy(b.s) ? serviceBy(b.s).n : "");
+    b.ns = !!b.ns;
+    Object.defineProperty(b, "up", { get: () => startAt(b) > moscowNow().getTime() });
+  });
   S.day = dayKey(moscowNow());
   S.who = st.own.length === 1 ? st.own[0] : "all";
   if (DATA.move) {
@@ -749,17 +783,18 @@ function startStaff() {
 function ownKeys() { return S.who === "all" ? DATA.staff.own : [S.who]; }
 function staffName(k) { return barberBy(k) ? barberBy(k).s : k; }
 
-const STAFF_TAB = { day: "day", card: "day", move: "day", manual: "manual", block: "block", shifts: "shifts" };
+const STAFF_TAB = { day: "day", card: "day", move: "day", block: "day", manual: "manual", pay: "pay", shifts: "shifts" };
+const SUBVIEWS = ["card", "move", "block"]; // открываются из расписания, «назад» ведёт туда
 
 function renderStaff() {
-  setTabs([["day", "Расписание", "calendar"], ["manual", "Записать", "plus"], ["block", "Закрыть", "lock"], ["shifts", "График", "grid"]],
+  setTabs([["day", "Расписание", "calendar"], ["manual", "Записать", "plus"], ["pay", "Расчёт", "chart"], ["shifts", "График", "grid"]],
     STAFF_TAB[S.view], pickStaffTab);
   if (tg && tg.BackButton) {
     tg.BackButton.offClick(backToDay);
     // «Назад» — только из карточки записи и переноса; остальное — разделы нижнего меню
-    if (S.view === "card" || S.view === "move") { tg.BackButton.show(); tg.BackButton.onClick(backToDay); } else tg.BackButton.hide();
+    if (SUBVIEWS.includes(S.view)) { tg.BackButton.show(); tg.BackButton.onClick(backToDay); } else tg.BackButton.hide();
   }
-  ({ day: renderDay, card: renderCard, manual: renderManual, block: renderBlock, move: renderStaffMove, shifts: renderShifts })[S.view]();
+  ({ day: renderDay, card: renderCard, manual: renderManual, block: renderBlock, move: renderStaffMove, shifts: renderShifts, pay: renderPay })[S.view]();
 }
 function pickStaffTab(k) {
   if (S.view === "shifts" && shiftsChanged() && !confirm("Изменения графика не сохранены. Уйти без сохранения?")) return;
@@ -785,9 +820,9 @@ function renderDay() {
   const blocks = DATA.staff.blocks.filter(b => keys.includes(b.b) && b.d === S.day);
   const several = keys.length > 1;
   const rows = [
-    ...items.map(b => ({ t: b.t, html: `<button class="slot ${b.up ? "" : "past"}" data-booking="${b.id}">
+    ...items.map(b => ({ t: b.t, html: `<button class="slot ${b.up && !b.ns ? "" : "past"}" data-booking="${b.id}">
         <span class="t">${b.t}<small>${hhmm(toMin(b.t) + b.m)}</small></span>
-        <span><span class="what">${esc(b.sn)}${b.src === "manual" ? '<span class="badge">вручную</span>' : ""}${isGone(b) ? '<span class="badge">изменена</span>' : ""}</span><br>
+        <span><span class="what">${esc(b.sn)}${b.src === "manual" ? '<span class="badge">вручную</span>' : ""}${isGone(b) ? '<span class="badge">изменена</span>' : ""}${b.ns ? '<span class="badge">не пришёл</span>' : ""}</span><br>
         <span class="who">${esc(b.n || "без имени")}${several ? " · " + esc(staffName(b.b)) : ""}</span></span></button>` })),
     ...blocks.map(bl => ({ t: bl.st, html: `<button class="slot block" data-block="${bl.id}">
         <span class="t">${bl.st}<small>${bl.en}</small></span>
@@ -803,13 +838,13 @@ function renderDay() {
       <span><span class="what">Новая запись</span><br><span class="who">обнови, чтобы увидеть${several ? " · " + esc(staffName(k)) : ""}</span></span></div>` })));
   rows.sort((a, b) => a.t.localeCompare(b.t));
   const drift = unknown.length > 0 || items.some(isGone);
-  const total = items.reduce((sum, b) => sum + b.p, 0);
+  const total = items.filter(b => !b.ns).reduce((sum, b) => sum + b.p, 0);
   $("view").innerHTML = `<div class="lead"><h1>Моё <b>расписание</b>.</h1><p class="sub">${esc(keys.map(k => barberBy(k).n).join(", "))} — чужие записи сюда не попадают.</p></div>
     ${linkIsStale() ? refreshLink("Расписание в кнопке могло устареть.") : ""}
-    ${whoChips()}<h2>День</h2>${daysStrip(S.day, () => true, d => keys.some(k => worksOn(k, d)))}
+    ${whoChips()}<h2>День</h2>${daysStrip(S.day, () => true, d => keys.some(k => worksOn(k, d)), staffDays())}
     <h2>${esc(dayLabel(S.day))}</h2>${shiftNote(keys)}${drift ? refreshLink("После открытия расписание изменилось.") : ""}
     ${rows.length ? `<ul class="agenda">${rows.map(r => `<li>${r.html}</li>`).join("")}</ul>
-      <p class="sum">Записей: ${items.length} · ${price(total)}</p>` : `<p class="empty">Записей нет — день свободен.</p>`}`;
+      <p class="sum">Записей: ${items.filter(b => !b.ns).length} · ${price(total)}</p>` : `<p class="empty">Записей нет — день свободен.</p>`}`;
   onAll("[data-who]", el => { S.who = el.dataset.who; renderDay(); });
   onAll("[data-day]", el => { S.day = el.dataset.day; renderDay(); });
   onAll("[data-open-shifts]", () => openShifts());
@@ -819,10 +854,13 @@ function renderDay() {
     confirmAction(`Открыть ${bl.st}–${bl.en} для записи?`, () => send({ a: "unblock", id: bl.id }));
   });
   wireRefresh();
-  setBar(null);
+  setBar(S.day < dayKey(moscowNow()) ? null : `<button class="btn ghost" id="block" style="flex:1">Закрыть время</button>`);
+  if ($("block")) $("block").onclick = () => { Object.assign(S, { view: "block", start: null, len: null }); renderStaff(); window.scrollTo(0, 0); };
 }
+const staffDays = () => [dayKey(new Date(parseDay(dayKey(moscowNow())).getTime() - 86400000)), ...bookingDays()];
 
 function shiftNote(keys) {
+  if (S.day < dayKey(moscowNow())) return ""; // прошедший день: смены в окне планирования уже нет, и не нужна
   const working = keys.filter(k => worksOn(k, S.day));
   if (!working.length) return `<p class="shiftnote off">Смены нет — клиенты не могут записаться на этот день. <button data-open-shifts>Взять смену</button></p>`;
   const who = keys.length > 1 ? " · " + working.map(staffName).join(", ") : "";
@@ -893,10 +931,153 @@ function renderShifts() {
   $("go").onclick = () => send({ a: "shifts", b: barber, days: days.filter(d => S.shiftSet.has(d)) });
 }
 
+/* --- Расчёт зарплаты и выплаты: данные — в ссылке, на момент, когда бот прислал кнопку --- */
+
+const dayShift = (key, n) => dayKey(new Date(parseDay(key).getTime() + n * 86400000));
+const MONTHS_NOM = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+function payBarber() { return S.who === "all" ? (S.payBarber || DATA.staff.own[0]) : S.who; }
+
+// Период [с, по] (включительно) для выбранного вида и опорного дня
+function periodOf(kind, anchor) {
+  const d = parseDay(anchor);
+  if (kind === "day") return [anchor, anchor];
+  if (kind === "week") { const mon = dayShift(anchor, -((d.getUTCDay() + 6) % 7)); return [mon, dayShift(mon, 6)]; }
+  if (kind === "month") {
+    const first = dayKey(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)));
+    return [first, dayKey(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)))];
+  }
+  return [S.from, S.to];
+}
+// Такой же период перед этим — для сравнения в %
+function previousPeriod(kind, [from, to]) {
+  if (kind === "month") return periodOf("month", dayShift(from, -1));
+  const len = Math.round((parseDay(to) - parseDay(from)) / 86400000) + 1;
+  return [dayShift(from, -len), dayShift(from, -1)];
+}
+function periodTitle(kind, [from, to]) {
+  const f = parseDay(from), t = parseDay(to);
+  if (kind === "day") return dayLabel(from);
+  if (kind === "month") return `${MONTHS_NOM[f.getUTCMonth()]} ${f.getUTCFullYear()}`;
+  const fm = f.getUTCMonth() === t.getUTCMonth() ? "" : " " + MONTHS[f.getUTCMonth()];
+  return `${f.getUTCDate()}${fm} – ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
+}
+function sumStats(pay, [from, to]) {
+  const r = { n: 0, sum: 0, done: 0, doneSum: 0, busy: 0, days: 0 };
+  Object.entries(pay.stats).forEach(([d, v]) => {
+    if (d < from || d > to) return;
+    r.n += v[0]; r.sum += v[1]; r.done += v[2]; r.doneSum += v[3]; r.busy += v[4];
+    if (v[5] || v[0]) r.days += 1; // день со сменой или с записями
+  });
+  r.fill = r.days ? r.busy / (r.days * (DATA.shop.close - DATA.shop.open)) * 100 : 0;
+  r.avg = r.done ? r.doneSum / r.done : 0;
+  return r;
+}
+function delta(cur, prev) {
+  if (!prev) return `<small class="delta same">—</small>`;
+  const pct = Math.round((cur - prev) / prev * 100);
+  const cls = pct > 0 ? "up" : pct < 0 ? "down" : "same";
+  return `<small class="delta ${cls}">${pct > 0 ? "↗ +" : pct < 0 ? "↘ " : ""}${pct} %</small>`;
+}
+function asOf() {
+  const d = new Date(LINK_GEN * 1000 + 3 * 3600 * 1000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${hhmm(d.getUTCHours() * 60 + d.getUTCMinutes())}`;
+}
+
+function renderPay() {
+  const own = DATA.staff.own, barber = payBarber(), pay = DATA.staff.pay[barber];
+  S.payTab = S.payTab || "calc";
+  let html = `<div class="lead"><h1>Расчёт <b>зарплаты</b>.</h1><p class="sub">${esc(barberBy(barber).n)} · ${pay.pct}% от услуг</p></div>`;
+  if (own.length > 1) html += `<div class="chips" style="margin-top:12px">${own.map(k => `<button class="chip" data-pb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>`;
+  html += `<div class="seg"><button data-pt="calc" aria-pressed="${S.payTab === "calc"}">Расчёт ЗП</button><button data-pt="out" aria-pressed="${S.payTab === "out"}">Выплаты ЗП</button></div>`;
+  html += S.payTab === "calc" ? payCalc(pay) : payOut(pay);
+  html += `<p class="hint" style="margin-top:16px">Считаются только записи в боте. Данные на ${esc(asOf())} — обновятся, когда бот пришлёт кнопку заново. <button class="change" data-refresh>Обновить</button></p>`;
+  $("view").innerHTML = html;
+  onAll("[data-pb]", el => { S.payBarber = el.dataset.pb; renderPay(); });
+  onAll("[data-pt]", el => { S.payTab = el.dataset.pt; renderPay(); });
+  wireRefresh();
+  S.payTab === "calc" ? wireCalc(pay) : wireOut(barber, pay);
+}
+
+function payCalc(pay) {
+  const today = dayKey(moscowNow()), lastDay = bookingDays().slice(-1)[0];
+  S.period = S.period || "day";
+  S.anchor = S.anchor || today;
+  if (S.period === "custom") {
+    S.from = S.from || periodOf("month", today)[0];
+    S.to = S.to || today;
+  }
+  const range = periodOf(S.period, S.anchor), prev = previousPeriod(S.period, range);
+  const cur = sumStats(pay, range), old = sumStats(pay, prev);
+  const kinds = [["day", "День"], ["week", "Неделя"], ["month", "Месяц"], ["custom", "Период"]];
+  let html = `<div class="chips" style="margin-top:14px">${kinds.map(([k, l]) => `<button class="chip" data-period="${k}" aria-pressed="${S.period === k}">${l}</button>`).join("")}</div>`;
+  if (S.period === "custom") {
+    html += `<div class="range"><label class="field"><span>С</span><input type="date" id="from" min="${pay.from}" max="${lastDay}" value="${S.from}"></label>
+      <label class="field"><span>По</span><input type="date" id="to" min="${pay.from}" max="${lastDay}" value="${S.to}"></label></div>`;
+  } else {
+    html += `<div class="periodnav"><button data-step="-1" aria-label="Раньше" ${range[0] <= pay.from ? "disabled" : ""}>‹</button>
+      <b>${esc(periodTitle(S.period, range))}</b><button data-step="1" aria-label="Позже" ${range[1] >= lastDay ? "disabled" : ""}>›</button></div>`;
+  }
+  const notStarted = range[0] < pay.from ? `<p class="hint">Данные есть с ${esc(dayLabel(pay.from).toLowerCase())}.</p>` : "";
+  html += `<h2>Зарплата за период</h2><div class="bignum">${price(Math.round(cur.doneSum * pay.pct / 100))}</div>${notStarted}
+    <ul class="kpi"><li><span class="k">Процент от услуг · ${pay.pct}%<small>Оказано: ${cur.done}</small></span><span class="v">${price(cur.doneSum)}</span></li></ul>
+    <h2>Аналитика</h2><ul class="kpi">
+      <li><span class="k">Клиентов</span><span class="v">${cur.done}${delta(cur.done, old.done)}</span></li>
+      <li><span class="k">Заполненность<small>занятое время смен</small></span><span class="v">${cur.fill.toFixed(1).replace(".", ",")} %${delta(cur.fill, old.fill)}</span></li>
+      <li><span class="k">Записей на сумму<small>записей: ${cur.n}</small></span><span class="v">${price(cur.sum)}${delta(cur.sum, old.sum)}</span></li>
+      <li><span class="k">Выполнено на сумму</span><span class="v">${price(cur.doneSum)}${delta(cur.doneSum, old.doneSum)}</span></li>
+      <li><span class="k">Средний чек</span><span class="v">${price(Math.round(cur.avg))}${delta(cur.avg, old.avg)}</span></li>
+    </ul><p class="hint" style="margin-top:8px">Проценты — сравнение с ${S.period === "day" ? "предыдущим днём" : S.period === "week" ? "прошлой неделей" : S.period === "month" ? "прошлым месяцем" : "таким же периодом до этого"}.
+      Записи, где клиент не пришёл, и ещё не наступившие — в «записях на сумму», но не в зарплате.</p>`;
+  setBar(null);
+  return html;
+}
+function wireCalc(pay) {
+  onAll("[data-period]", el => { S.period = el.dataset.period; S.anchor = dayKey(moscowNow()); renderPay(); });
+  onAll("[data-step]", el => {
+    const [from, to] = periodOf(S.period, S.anchor);
+    S.anchor = +el.dataset.step < 0 ? dayShift(from, -1) : dayShift(to, 1);
+    renderPay();
+  });
+  ["from", "to"].forEach(id => { if ($(id)) $(id).onchange = e => {
+    if (!e.target.value) return;
+    S[id] = e.target.value;
+    if (S.from > S.to) [S.from, S.to] = [S.to, S.from];
+    renderPay();
+  }; });
+}
+
+function payOut(pay) {
+  const left = pay.earned - pay.paid;
+  let html = `<h2>К выплате</h2><div class="bignum">${price(left)}</div>
+    <ul class="kpi"><li><span class="k">Начислено<small>за всё время в боте</small></span><span class="v">${price(pay.earned)}</span></li>
+      <li><span class="k">Выплачено</span><span class="v">${price(pay.paid)}</span></li></ul>
+    <h2>Записать выплату</h2>
+    <label class="field"><span>Сколько выплатили, ₽</span><input id="amount" type="number" inputmode="numeric" min="1" step="1" placeholder="например, 15000" value="${esc(S.amount || "")}"></label>
+    <h2>Выплаты</h2>`;
+  html += pay.payouts.length
+    ? pay.payouts.map(x => `<div class="payout"><span class="d">${esc(dayLabel(x.d))}</span><span class="a">${price(x.a)}</span>
+        <button data-unpay="${x.id}" aria-label="Удалить выплату">✕</button></div>`).join("")
+    : `<p class="empty">Выплат пока нет.</p>`;
+  setBar(`<button class="btn" id="go" disabled>Записать выплату</button>`);
+  return html;
+}
+function wireOut(barber, pay) {
+  const amount = () => { const v = Number(S.amount); return Number.isInteger(v) && v > 0 ? v : 0; };
+  const sync = () => { $("go").disabled = !amount(); $("go").textContent = amount() ? `Записать выплату · ${price(amount())}` : "Записать выплату"; };
+  $("amount").oninput = e => { S.amount = e.target.value.trim(); sync(); };
+  sync();
+  $("go").onclick = () => confirmAction(`Записать выплату ${price(amount())} — ${barberBy(barber).n}?`,
+    () => send({ a: "payout", b: barber, amount: amount() }));
+  onAll("[data-unpay]", el => {
+    const x = pay.payouts.find(p => p.id === +el.dataset.unpay);
+    confirmAction(`Удалить выплату ${price(x.a)} от ${dayLabel(x.d).toLowerCase()}?`, () => send({ a: "unpayout", id: x.id }));
+  });
+}
+
 function renderCard() {
   const b = S.booking;
   $("view").innerHTML = `${backLink()}<div class="lead"><h1>${esc(b.n || "Клиент")}</h1>
-    <p class="sub">${esc(dayLabel(b.d))}, ${b.t}–${hhmm(toMin(b.t) + b.m)}</p></div>
+    <p class="sub">${esc(dayLabel(b.d))}, ${b.t}–${hhmm(toMin(b.t) + b.m)}${b.ns ? " · не пришёл" : ""}</p></div>
     <ul class="list"><li class="row"><span class="n">${esc(b.sn)}</span><span class="dots"></span><span class="p">${price(b.p)}</span></li>
     <li class="row"><span class="n">Мастер</span><span class="dots"></span><span class="p">${esc(staffName(b.b))}</span></li></ul>
     <p class="hint" style="margin-top:12px">«Позвонить» — бот пришлёт номер клиента в чат (мини-апп закроется).</p>`;
@@ -907,7 +1088,12 @@ function renderCard() {
     $("mv").onclick = () => { Object.assign(S, { view: "move", day: b.d, time: null }); renderStaff(); };
     $("cx").onclick = () => confirmAction(`Отменить запись ${b.n || "клиента"} на ${b.t}? Клиент получит сообщение.`,
       () => send({ a: "cancel", id: b.id }));
-  } else setBar(call);
+  } else {
+    // Время записи уже началось: можно отметить неявку — такая запись не идёт в зарплату
+    setBar(`<button class="btn ${b.ns ? "" : "danger"}" id="ns">${b.ns ? "Всё-таки пришёл" : "Клиент не пришёл"}</button>${call}`);
+    $("ns").onclick = () => confirmAction(b.ns ? "Вернуть запись в расчёт зарплаты?" : `${b.n || "Клиент"} не пришёл? Запись не пойдёт в зарплату.`,
+      () => send({ a: "noshow", id: b.id, v: !b.ns }));
+  }
   $("call").onclick = () => send({ a: "contact", id: b.id });
 }
 
@@ -967,7 +1153,7 @@ function renderBlock() {
   const starts = [];
   for (let m = shop.open; m < shop.close; m += shop.step) if (!isToday || m + shop.step > nowMin) starts.push(hhmm(m));
   const lens = [["60", "1 час"], ["120", "2 часа"], ["rest", "До конца дня"]];
-  let html = `<div class="lead"><h1>Закрыть <b>время</b>.</h1><p class="sub">Перерыв или выходной — клиенты не смогут записаться.</p></div>`;
+  let html = `${backLink()}<div class="lead"><h1>Закрыть <b>время</b>.</h1><p class="sub">Перерыв или выходной — клиенты не смогут записаться.</p></div>`;
   if (own.length > 1) html += `<h2>Чьё время</h2><div class="chips">${own.map(k => `<button class="chip" data-mb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>`;
   html += `<h2>День</h2>${daysStrip(S.day, () => true)}
     <h2>Сколько</h2><div class="chips"><button class="chip" data-start="day" aria-pressed="${S.start === "day"}">Весь день</button></div>
