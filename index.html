@@ -589,8 +589,8 @@ function renderBook() {
   // Свежее расписание могло занять уже выбранное время
   if (C.day && C.time && !slotsFor(C.day).includes(C.time)) { C.time = null; C.error = "Это время уже заняли — выбери другое."; }
   let html = moving
-    ? `<div class="lead"><h1>Перенос <b>записи</b>.</h1><p class="sub">Было: ${esc(dayLabel(C.moveFrom.d).toLowerCase())}, ${C.moveFrom.t}. Мастер и услуга те же — выбери новое время.</p></div>`
-    : `<div class="lead"><h1>Запишись <b>к мастеру</b>.</h1><p class="sub">Без звонков и SMS — запись сразу подтверждена.</p></div>`;
+    ? `<div class="lead"><h1>Перенос <b>записи</b></h1><p class="sub">Было: ${esc(dayLabel(C.moveFrom.d).toLowerCase())}, ${C.moveFrom.t}. Мастер и услуга те же — выбери новое время.</p></div>`
+    : `<div class="lead"><h1>Запишись <b>к мастеру</b></h1><p class="sub">Без звонков и SMS — запись сразу подтверждена.</p></div>`;
   if (linkIsStale()) html += refreshLink("Расписание в кнопке могло устареть.");
 
   const last = !moving && !C.barber ? lastVisit() : null;
@@ -727,12 +727,12 @@ function renderMine() {
   const { upcoming, history, now } = myBookings();
   const live = upcoming.filter(b => !isGone(b)), gone = upcoming.filter(isGone);
   if (!upcoming.length && !history.length) {
-    $("view").innerHTML = `<div class="lead"><h1>Записей <b>пока нет</b>.</h1><p class="sub">Выбери мастера и время на главной.</p></div>`;
+    $("view").innerHTML = `<div class="lead"><h1>Записей <b>пока нет</b></h1><p class="sub">Выбери мастера и время на главной.</p></div>`;
     setBar(`<button class="btn" id="toBook">Записаться</button>`);
     $("toBook").onclick = () => { C.tab = "book"; renderClient(); };
     return;
   }
-  let html = `<div class="lead"><h1>Мои <b>записи</b>.</h1></div>`;
+  let html = `<div class="lead"><h1>Мои <b>записи</b></h1></div>`;
   if (gone.length) html += refreshLink("Мастер изменил запись после того, как пришла кнопка.");
   if (live.length) {
     const [first, ...rest] = live;
@@ -760,7 +760,7 @@ function renderMine() {
 
 function renderPrice() {
   setBar(null);
-  $("view").innerHTML = `<div class="lead"><h1>Прайс <b>Отрадного</b>.</h1><p class="sub">Цены и длительность услуг.</p></div>
+  $("view").innerHTML = `<div class="lead"><h1>Прайс <b>Отрадного</b></h1><p class="sub">Цены и длительность услуг.</p></div>
     <h2>Услуги</h2><ul class="list">${DATA.shop.services.map(s => `<li class="row">
       <span class="n">${esc(s.n)}<span class="m">${s.m} мин</span></span><span class="dots"></span><span class="p">${price(s.p)}</span></li>`).join("")}</ul>`;
 }
@@ -896,7 +896,7 @@ function renderDay() {
   rows.sort((a, b) => a.t.localeCompare(b.t));
   const drift = unknown.length > 0 || items.some(isGone);
   const total = items.filter(b => !b.ns).reduce((sum, b) => sum + b.p, 0);
-  $("view").innerHTML = `<div class="lead"><h1>Моё <b>расписание</b>.</h1><p class="sub">${esc(keys.map(k => barberBy(k).n).join(", "))} — чужие записи сюда не попадают.</p></div>
+  $("view").innerHTML = `<div class="lead"><h1>Моё <b>расписание</b></h1><p class="sub">${esc(keys.map(k => barberBy(k).n).join(", "))} — чужие записи сюда не попадают.</p></div>
     ${linkIsStale() ? refreshLink("Расписание в кнопке могло устареть.") : ""}
     ${whoChips()}<h2>День</h2>${daysStrip(S.day, () => true, d => keys.some(k => worksOn(k, d)), staffDays())}
     <h2>${esc(dayLabel(S.day))}</h2>${shiftNote(keys)}${drift ? refreshLink("После открытия расписание изменилось.") : ""}
@@ -960,7 +960,7 @@ function renderShifts() {
       <span class="mo">${month}</span><span>${date.getUTCDate()}</span><span class="mate">${esc(mateList.map(m => initials(m.n)).join(" "))}</span></button>`;
   }).join("");
   const count = days.filter(d => S.shiftSet.has(d)).length;
-  $("view").innerHTML = `<div class="lead"><h1>График <b>смен</b>.</h1>
+  $("view").innerHTML = `<div class="lead"><h1>График <b>смен</b></h1>
     <p class="sub">Отметь дни, когда работаешь (${hhmm(DATA.shop.open)}–${hhmm(DATA.shop.close)}). В другие дни клиенты к тебе не запишутся. Работать вдвоём в один день — можно.</p></div>
     ${own.length > 1 ? `<h2>Чей график</h2><div class="chips">${own.map(k => `<button class="chip" data-sb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>` : ""}
     <h2>${Math.round(days.length / 7)} недели вперёд · смен: ${count}</h2><div class="cal">${cells}</div>
@@ -1043,7 +1043,7 @@ function asOf() {
 function renderPay() {
   const own = DATA.staff.own, barber = payBarber(), pay = DATA.staff.pay[barber];
   S.payTab = S.payTab || "calc";
-  let html = `<div class="lead"><h1>Расчёт <b>зарплаты</b>.</h1><p class="sub">${esc(barberBy(barber).n)} · ${pay.pct}% от услуг</p></div>`;
+  let html = `<div class="lead"><h1>Расчёт <b>зарплаты</b></h1><p class="sub">${esc(barberBy(barber).n)} · ${pay.pct}% от услуг</p></div>`;
   if (own.length > 1) html += `<div class="chips" style="margin-top:12px">${own.map(k => `<button class="chip" data-pb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>`;
   html += `<div class="seg"><button data-pt="calc" aria-pressed="${S.payTab === "calc"}">Расчёт ЗП</button><button data-pt="out" aria-pressed="${S.payTab === "out"}">Выплаты ЗП</button></div>`;
   html += S.payTab === "calc" ? payCalc(pay) : payOut(pay);
@@ -1157,7 +1157,7 @@ function renderCard() {
 function renderStaffMove() {
   const b = S.booking;
   const slots = freeSlots(b.b, b.m, S.day, b);
-  $("view").innerHTML = `${backLink()}<div class="lead"><h1>Перенос <b>записи</b>.</h1>
+  $("view").innerHTML = `${backLink()}<div class="lead"><h1>Перенос <b>записи</b></h1>
     <p class="sub">${esc(b.n || "Клиент")} · ${esc(b.sn)}. Было: ${esc(dayLabel(b.d).toLowerCase())}, ${b.t}.</p></div>
     <h2>День</h2>${daysStrip(S.day, d => freeSlots(b.b, b.m, d, b).length > 0)}
     <h2>Время</h2>${timesGrid(slots, S.time)}`;
@@ -1174,7 +1174,7 @@ function renderManual() {
   const own = DATA.staff.own;
   const barber = manualBarber();
   const s = serviceBy(S.service);
-  let html = `<div class="lead"><h1>Записать <b>клиента</b>.</h1><p class="sub">Для тех, кто позвонил или зашёл сам — время сразу пропадёт из свободных.</p></div>`;
+  let html = `<div class="lead"><h1>Записать <b>клиента</b></h1><p class="sub">Для тех, кто позвонил или зашёл сам — время сразу пропадёт из свободных.</p></div>`;
   if (own.length > 1) html += `<h2>К кому</h2><div class="chips">${own.map(k => `<button class="chip" data-mb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>`;
   html += `<h2>Услуга</h2><ul class="list">${DATA.shop.services.map(x => `<li><button class="row" data-service="${x.k}" aria-pressed="${S.service === x.k}">
     <span class="n">${esc(x.n)}<span class="m">${x.m} мин</span></span><span class="dots"></span><span class="p">${price(x.p)}</span></button></li>`).join("")}</ul>`;
@@ -1210,7 +1210,7 @@ function renderBlock() {
   const starts = [];
   for (let m = shop.open; m < shop.close; m += shop.step) if (!isToday || m + shop.step > nowMin) starts.push(hhmm(m));
   const lens = [["60", "1 час"], ["120", "2 часа"], ["rest", "До конца дня"]];
-  let html = `${backLink()}<div class="lead"><h1>Закрыть <b>время</b>.</h1><p class="sub">Перерыв или выходной — клиенты не смогут записаться.</p></div>`;
+  let html = `${backLink()}<div class="lead"><h1>Закрыть <b>время</b></h1><p class="sub">Перерыв или выходной — клиенты не смогут записаться.</p></div>`;
   if (own.length > 1) html += `<h2>Чьё время</h2><div class="chips">${own.map(k => `<button class="chip" data-mb="${k}" aria-pressed="${barber === k}">${esc(staffName(k))}</button>`).join("")}</div>`;
   html += `<h2>День</h2>${daysStrip(S.day, () => true)}
     <h2>Сколько</h2><div class="chips"><button class="chip" data-start="day" aria-pressed="${S.start === "day"}">Весь день</button></div>
