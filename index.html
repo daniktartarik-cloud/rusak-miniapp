@@ -822,7 +822,7 @@ function renderDay() {
   const rows = [
     ...items.map(b => ({ t: b.t, html: `<button class="slot ${b.up && !b.ns ? "" : "past"}" data-booking="${b.id}">
         <span class="t">${b.t}<small>${hhmm(toMin(b.t) + b.m)}</small></span>
-        <span><span class="what">${esc(b.sn)}${b.src === "manual" ? '<span class="badge">вручную</span>' : ""}${isGone(b) ? '<span class="badge">изменена</span>' : ""}${b.ns ? '<span class="badge">не пришёл</span>' : ""}</span><br>
+        <span><span class="what">${esc(b.sn)}${b.src === "manual" ? '<span class="badge">вручную</span>' : ""}${isGone(b) ? '<span class="badge">изменена</span>' : ""}${b.ns ? '<span class="badge">не пришёл</span>' : ""}${b.pay === "w" ? '<span class="badge">ждёт оплаты</span>' : ""}${b.pay === "p" ? '<span class="badge">оплачено</span>' : ""}</span><br>
         <span class="who">${esc(b.n || "без имени")}${several ? " · " + esc(staffName(b.b)) : ""}</span></span></button>` })),
     ...blocks.map(bl => ({ t: bl.st, html: `<button class="slot block" data-block="${bl.id}">
         <span class="t">${bl.st}<small>${bl.en}</small></span>
@@ -1077,7 +1077,7 @@ function wireOut(barber, pay) {
 function renderCard() {
   const b = S.booking;
   $("view").innerHTML = `${backLink()}<div class="lead"><h1>${esc(b.n || "Клиент")}</h1>
-    <p class="sub">${esc(dayLabel(b.d))}, ${b.t}–${hhmm(toMin(b.t) + b.m)}${b.ns ? " · не пришёл" : ""}</p></div>
+    <p class="sub">${esc(dayLabel(b.d))}, ${b.t}–${hhmm(toMin(b.t) + b.m)}${b.ns ? " · не пришёл" : ""}${b.pay === "w" ? " · ждёт оплаты" : ""}${b.pay === "p" ? " · оплачено" : ""}</p></div>
     <ul class="list"><li class="row"><span class="n">${esc(b.sn)}</span><span class="dots"></span><span class="p">${price(b.p)}</span></li>
     <li class="row"><span class="n">Мастер</span><span class="dots"></span><span class="p">${esc(staffName(b.b))}</span></li></ul>
     <p class="hint" style="margin-top:12px">«Позвонить» — бот пришлёт номер клиента в чат (мини-апп закроется).</p>`;
