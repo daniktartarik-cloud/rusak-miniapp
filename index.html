@@ -240,7 +240,7 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 .repeat .go { background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 9px 12px; font-weight: 500; font-size: 14px; flex: none; }
 
 /* Рабочие дни мастера */
-.barber .when3 { font-size: 12px; color: var(--muted); }
+.barber .when3, .mdays .when3 { font-size: 12px; color: var(--muted); }
 .shiftdays { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .shiftdays span { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
 .shiftdays span.today { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -293,6 +293,20 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 .back { border: 0; background: none; padding: 14px 0 0; color: var(--muted); font-size: 14px; }
 
 .about p { margin: 0 0 6px; }
+
+/* Страница мастера: «О нас» → карточка мастера */
+.barber .more { font-size: 12px; color: var(--muted); margin-top: auto; }
+.master { display: flex; align-items: center; gap: 16px; margin: 18px 0 6px; }
+.master .face { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; background: var(--surface);
+  display: grid; place-items: center; font-weight: 700; font-size: 22px; flex: none; }
+.master h1 { margin: 0; font-size: 26px; line-height: 1.15; }
+.master .shiftdays { margin-top: 8px; }
+.bio { white-space: pre-line; line-height: 1.5; margin: 0; }
+.works { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.works button { border: 0; padding: 0; background: var(--surface); border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
+.works img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zoom { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.92); display: grid; place-items: center; padding: 16px; border: 0; }
+.zoom img { max-width: 100%; max-height: 100%; border-radius: 8px; }
 .link { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
 .notice { padding: 40px 0; text-align: center; color: var(--muted); }
 
@@ -479,6 +493,13 @@ const onAll = (sel, fn) => document.querySelectorAll(sel).forEach(el => el.oncli
 
 /* ================= Клиент ================= */
 
+// О мастерах — сами пришлют, я добавлю сюда. bio — рассказ о себе (переносы строк сохраняются),
+// works — фото работ: файлы в папке webapp/barbers/works/, здесь только имена файлов.
+const MASTER_INFO = {
+  igor: { bio: "", works: [] },
+  abdu: { bio: "", works: [] },
+};
+
 const C = { tab: "book", barber: null, service: null, day: null, time: null, moveId: null, shown: new Set(), name: "", phone: "", error: "" };
 
 function startClient() {
@@ -523,13 +544,19 @@ function renderClient() {
   const count = myBookings().upcoming.filter(b => !isGone(b)).length;
   const tabs = [["book", C.moveId ? "Перенос" : "Главная", "home"], ["mine", "Записи", "list", count],
                 ["price", "Прайс", "price"], ["about", "О нас", "info"]];
-  setTabs(tabs, C.tab, k => { C.tab = k; renderClient(); window.scrollTo(0, 0); });
+  setTabs(tabs, C.tab, k => { C.tab = k; C.master = null; renderClient(); window.scrollTo(0, 0); });
   ({ book: renderBook, mine: renderMine, price: renderPrice, about: renderAbout })[C.tab]();
   if (tg && tg.BackButton) {
-    tg.BackButton.offClick(cancelMove);
-    if (C.moveId) { tg.BackButton.show(); tg.BackButton.onClick(cancelMove); } else tg.BackButton.hide();
+    tg.BackButton.offClick(tgBack);
+    if (C.moveId || (C.tab === "about" && C.master)) { tg.BackButton.show(); tg.BackButton.onClick(tgBack); }
+    else tg.BackButton.hide();
   }
 }
+
+function tgBack() {
+  if (C.tab === "about" && C.master) closeMaster(); else cancelMove();
+}
+function closeMaster() { C.master = null; renderClient(); window.scrollTo(0, 0); }
 
 function cancelMove() {
   Object.assign(C, { moveId: null, moveFrom: null, barber: null, service: null, day: null, time: null, tab: "mine" });
@@ -746,18 +773,47 @@ function workDays(k) {
 }
 
 function renderAbout() {
+  if (C.master && barberBy(C.master)) return renderMaster();
   setBar(null);
   const s = DATA.shop;
-  $("view").innerHTML = `<div class="lead"><h1>О <b>нас</b>.</h1></div>
-    <h2>Мастера</h2><div class="barbers">${s.barbers.map(b => `<div class="barber">
+  $("view").innerHTML = `<div class="lead"><h1>О <b>нас</b></h1></div>
+    <h2>Мастера</h2><div class="barbers">${s.barbers.map(b => `<button class="barber" data-master="${b.k}">
       ${faceHtml(b)}<span><span class="name">${esc(b.n)}</span><br><span class="xp">барбер, ${esc(b.x)}</span></span>
-      ${workDays(b.k)}</div>`).join("")}</div>
+      ${workDays(b.k)}<span class="more">О мастере и работы →</span></button>`).join("")}</div>
     <h2>Как добраться</h2><div class="about">
       <p><b>${esc(s.address)}</b></p><p class="sub">${esc(s.metro)}</p>
       <p class="sub">Каждый день ${hhmm(s.open)}–${hhmm(s.close)}</p>
       <p style="margin-top:12px"><a class="link" id="map" href="${esc(s.map)}" target="_blank" rel="noopener">Открыть маршрут в Яндекс Картах</a></p>
       <p><a class="link" href="tel:${esc(s.phone.replace(/[^\d+]/g, ""))}">${esc(s.phone)}</a></p></div>`;
   $("map").onclick = e => { if (IN_TG) { e.preventDefault(); tg.openLink(s.map); } };
+  onAll("[data-master]", el => { C.master = el.dataset.master; renderClient(); window.scrollTo(0, 0); });
+}
+
+function renderMaster() {
+  const b = barberBy(C.master), info = MASTER_INFO[b.k] || {}, works = info.works || [];
+  $("view").innerHTML = `<button class="back" id="back">← О нас</button>
+    <div class="master">${faceHtml(b)}<div><h1>${esc(b.n)}</h1><p class="sub">барбер, ${esc(b.x)}</p></div></div>
+    <div class="mdays">${workDays(b.k)}</div>
+    <h2>О мастере</h2>${info.bio ? `<p class="bio">${esc(info.bio)}</p>`
+      : `<p class="sub">Скоро здесь будет рассказ мастера о себе.</p>`}
+    <h2>Работы</h2>${works.length ? `<div class="works">${works.map(f => `<button data-work="${esc(f)}">
+      <img src="barbers/works/${encodeURIComponent(f)}" alt="Работа мастера" loading="lazy"></button>`).join("")}</div>`
+      : `<p class="sub">Скоро здесь появятся фото работ.</p>`}`;
+  $("back").onclick = closeMaster;
+  onAll("[data-work]", el => {
+    const zoom = document.createElement("button");
+    zoom.className = "zoom";
+    zoom.setAttribute("aria-label", "Закрыть фото");
+    zoom.innerHTML = `<img src="barbers/works/${encodeURIComponent(el.dataset.work)}" alt="Работа мастера">`;
+    zoom.onclick = () => zoom.remove();
+    document.body.append(zoom);
+  });
+  setBar(`<button class="btn" id="bookMaster">Записаться к мастеру</button>`);
+  $("bookMaster").onclick = () => {
+    Object.assign(C, { tab: "book", master: null, barber: b.k, service: null, pickService: false, day: null, time: null, error: "" });
+    renderClient();
+    scrollTo_("services");
+  };
 }
 
 /* ================= Мастер ================= */
