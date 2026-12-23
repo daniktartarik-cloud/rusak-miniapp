@@ -294,6 +294,23 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 
 .about p { margin: 0 0 6px; }
 
+/* Аналитика владельца */
+.bignum.neg { color: var(--danger); }
+.barrow { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.barrow .t { font-size: 14px; }
+.barrow .t small { display: block; color: var(--muted); font-size: 12px; }
+.barrow .v { font-family: var(--mono); font-size: 14px; white-space: nowrap; }
+.barrow .track { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
+.barrow .fill { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.cols { display: flex; align-items: flex-end; gap: 4px; padding: 4px 0 2px; }
+.cols .col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--mono); font-size: 11px; }
+.cols .n { min-height: 14px; }
+.cols .stick { width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.cols .l { color: var(--muted); }
+.split { display: flex; gap: 3px; height: 10px; }
+.split span { border-radius: 5px; background: var(--accent); }
+.split .ret { background: var(--ink); }
+
 /* Страница мастера: «О нас» → карточка мастера */
 .barber .more { font-size: 12px; color: var(--muted); margin-top: auto; }
 .master { display: flex; align-items: center; gap: 16px; margin: 18px 0 6px; }
@@ -462,6 +479,8 @@ const ICON_PATHS = {
   plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   grid: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9 9v12M15 9v12M3 15h18"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
@@ -1232,16 +1251,184 @@ function renderBlock() {
   $("go").onclick = () => send({ a: "block", b: barber, d: S.day, st: range[0], en: range[1] });
 }
 
+/* ================= Владелец: аналитика ================= */
+
+// Цифры считает бот (analytics.py) по четырём готовым периодам — здесь только показ.
+const O = { tab: "ov", period: "m", kind: "once", amount: "", cat: "", note: "", date: "", day: "1" };
+const PERIODS = [["w", "7 дней"], ["m", "Месяц"], ["pm", "Прошлый"], ["all", "Всё время"]];
+const CMP_TEXT = { w: "с предыдущими 7 днями", m: "с теми же числами прошлого месяца", pm: "с месяцем до него" };
+const share = (part, whole) => whole ? Math.round(part / whole * 100) : 0;
+const shortDate = key => { const d = parseDay(key); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+const ownDelta = (cur, prev) => delta(cur, prev > 0 ? prev : 0);
+const ownerPeriod = () => DATA.owner.p[O.period];
+
+function startOwner() { O.date = dayKey(moscowNow()); renderOwner(); }
+function renderOwner() {
+  setTabs([["ov", "Сводка", "chart"], ["svc", "Услуги", "price"], ["cl", "Клиенты", "people"],
+           ["br", "Мастера", "scissors"], ["exp", "Расходы", "card"]], O.tab,
+    k => { O.tab = k; renderOwner(); window.scrollTo(0, 0); });
+  ({ ov: ownerOverview, svc: ownerServices, cl: ownerClients, br: ownerBarbers, exp: ownerExpenses })[O.tab]();
+  onAll("[data-op]", el => { O.period = el.dataset.op; renderOwner(); });
+  wireRefresh();
+}
+
+function periodHead(title, bold) {
+  const p = ownerPeriod();
+  const range = O.period === "all" ? `с ${shortDate(DATA.owner.since)}` : `${shortDate(p.from)} – ${shortDate(p.to)}`;
+  return `<div class="lead"><h1>${title} <b>${bold}</b></h1><p class="sub">${esc(range)}</p></div>
+    <div class="chips" style="margin-top:14px">${PERIODS.map(([k, l]) =>
+      `<button class="chip" data-op="${k}" aria-pressed="${O.period === k}">${l}</button>`).join("")}</div>`;
+}
+const ownerHint = extra => `<p class="hint" style="margin-top:16px">${extra || ""}Считаются только записи в боте. Данные на ${esc(asOf())}. <button class="change" data-refresh>Обновить</button></p>`;
+// Строка с полоской: название, значение справа, полоска — доля от самого большого
+const barRow = (title, value, percent, note) => `<div class="barrow"><span class="t">${title}${note ? `<small>${note}</small>` : ""}</span>
+  <span class="v">${value}</span><span class="track"><span class="fill" style="width:${Math.max(0, Math.min(100, percent))}%"></span></span></div>`;
+function columns(values, labels) {
+  const max = Math.max(...values, 1);
+  return `<div class="cols">${values.map((v, i) => `<span class="col"><span class="n">${v || ""}</span>
+    <span class="stick" style="height:${Math.round(v / max * 56) + 2}px"></span><span class="l">${labels[i]}</span></span>`).join("")}</div>`;
+}
+
+function ownerOverview() {
+  const o = DATA.owner, p = ownerPeriod();
+  const d = i => p.cmp ? ownDelta([p.rev, p.done, p.profit][i], p.cmp[i]) : "";
+  const cats = Object.entries(p.expc).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${o.cats[k] || k} ${price(v)}`).join(", ");
+  const started = o.trend.findIndex(t => t[1] || t[2]), trend = started < 0 ? o.trend.slice(-1) : o.trend.slice(started);
+  const trendMax = Math.max(...trend.map(t => t[1]), 1), sources = p.src[0] + p.src[1];
+  $("view").innerHTML = periodHead("Сводка", "барбершопа") + `
+    <h2>Прибыль</h2><div class="bignum${p.profit < 0 ? " neg" : ""}">${price(p.profit)}</div>${p.cmp ? `<p class="hint">${d(2)}</p>` : ""}
+    <ul class="kpi">
+      <li><span class="k">Выручка<small>оказано услуг: ${p.done}</small></span><span class="v">${price(p.rev)}${d(0)}</span></li>
+      <li><span class="k">Зарплата мастеров<small>процент от оказанных услуг</small></span><span class="v">${price(-p.sal)}</span></li>
+      <li><span class="k">Расходы<small>${esc(cats || "не внесены")}</small></span><span class="v">${price(-p.exp)}</span></li>
+    </ul>
+    <h2>Записи</h2><ul class="kpi">
+      <li><span class="k">Оказано услуг</span><span class="v">${p.done}${d(1)}</span></li>
+      <li><span class="k">Средний чек</span><span class="v">${price(p.done ? Math.round(p.rev / p.done) : 0)}</span></li>
+      <li><span class="k">Клиент не пришёл<small>${share(p.ns, p.done + p.ns)}% от состоявшихся записей</small></span><span class="v">${p.ns}</span></li>
+      <li><span class="k">Отменено</span><span class="v">${p.cx}</span></li>
+      <li><span class="k">Впереди<small>будущих записей: ${o.next[0]}</small></span><span class="v">${price(o.next[1])}</span></li>
+    </ul>
+    <h2>Выручка по месяцам</h2>${trend.map(([m, rev, profit]) =>
+      barRow(MONTHS_NOM[+m.slice(5) - 1], price(rev), rev / trendMax * 100, rev || profit ? `прибыль ${price(profit)}` : "")).join("")}
+    <h2>Откуда записи</h2>${sources ? barRow("Клиент записался сам", `${p.src[0]} · ${share(p.src[0], sources)}%`, share(p.src[0], sources))
+      + barRow("Записал мастер", `${p.src[1]} · ${share(p.src[1], sources)}%`, share(p.src[1], sources)) : `<p class="empty">За этот период оказанных услуг нет</p>`}
+    ${ownerHint(p.cmp ? `Проценты — сравнение ${CMP_TEXT[O.period]}. ` : "")}`;
+  setBar(null);
+}
+
+function ownerServices() {
+  const p = ownerPeriod();
+  const rows = DATA.shop.services.map(s => ({ n: s.n, c: (p.svc[s.k] || [0, 0])[0], sum: (p.svc[s.k] || [0, 0])[1] }));
+  Object.keys(p.svc).filter(k => !serviceBy(k)).forEach(k => rows.push({ n: DATA.owner.old[k] || k, c: p.svc[k][0], sum: p.svc[k][1] }));
+  rows.sort((a, b) => b.c - a.c || b.sum - a.sum);
+  const ordered = rows.filter(r => r.c), never = rows.filter(r => !r.c), max = rows[0] ? rows[0].c : 0;
+  let html = periodHead("Услуги", "по популярности");
+  if (!p.done) html += `<p class="empty" style="margin-top:18px">За этот период оказанных услуг нет</p>`;
+  else {
+    const top = ordered[0], rare = ordered[ordered.length - 1];
+    html += `<ul class="kpi" style="margin-top:8px">
+      <li><span class="k">Самая частая<small>${esc(top.n)}</small></span><span class="v">${top.c} · ${share(top.c, p.done)}%</span></li>
+      ${ordered.length > 1 ? `<li><span class="k">Самая редкая из заказанных<small>${esc(rare.n)}</small></span><span class="v">${rare.c} · ${share(rare.c, p.done)}%</span></li>` : ""}
+      <li><span class="k">Ни разу не заказали<small>${esc(never.map(r => r.n).join(", ") || "таких нет")}</small></span><span class="v">${never.length}</span></li></ul>
+      <h2>Рейтинг услуг</h2>${rows.map(r => barRow(esc(r.n), `${r.c} · ${share(r.c, p.done)}%`, max ? r.c / max * 100 : 0, r.c ? price(r.sum) : "")).join("")}`;
+  }
+  $("view").innerHTML = html + ownerHint("Число — сколько раз услугу оказали, процент — её доля среди всех услуг. ");
+  setBar(null);
+}
+
+function ownerClients() {
+  const p = ownerPeriod(), [fresh, regular, unknown, people, back] = p.cl, known = fresh + regular;
+  let html = periodHead("Наши", "клиенты");
+  if (!p.done) html += `<p class="empty" style="margin-top:18px">За этот период оказанных услуг нет</p>`;
+  else {
+    html += `<div class="split" style="margin-top:18px"><span style="flex:${fresh || 0.001}"></span><span class="ret" style="flex:${regular || 0.001}"></span></div>
+    <ul class="kpi">
+      <li><span class="k">Новые<small>визит клиента, который пришёл впервые</small></span><span class="v">${fresh} · ${share(fresh, known)}%</span></li>
+      <li><span class="k">Постоянные<small>визит клиента, который уже был раньше</small></span><span class="v">${regular} · ${share(regular, known)}%</span></li>
+      ${unknown ? `<li><span class="k">Не определено<small>мастер записал без телефона</small></span><span class="v">${unknown}</span></li>` : ""}
+      <li><span class="k">Разных клиентов</span><span class="v">${people}</span></li>
+      <li><span class="k">Из них вернулись<small>пришли не в первый раз</small></span><span class="v">${back} · ${share(back, people)}%</span></li>
+    </ul>
+    <h2>Дни недели</h2>${columns(p.wd, ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"])}
+    <h2>Время начала</h2>${columns(p.hr, p.hr.map((_, i) => DATA.shop.open / 60 + i))}
+    <h2>Частые гости</h2>${p.top.length ? p.top.map(([name, visits, sum]) => `<div class="payout"><span class="d" style="color:var(--ink)">${esc(name)}</span>
+      <span class="a">${visits} · ${price(sum)}</span></div>`).join("") : `<p class="empty">Пока некого показать</p>`}`;
+  }
+  $("view").innerHTML = html + ownerHint(`Клиента узнаём по телефону. «Новый» — первый визит с ${esc(shortDate(DATA.owner.since))}, когда начались записи в боте: кто ходил раньше, сначала тоже считается новым. `);
+  setBar(null);
+}
+
+function ownerBarbers() {
+  const o = DATA.owner, p = ownerPeriod();
+  $("view").innerHTML = periodHead("Мастера", "и загрузка") + DATA.shop.barbers.map(b => {
+    const [done, rev, busy, shift] = p.br[b.k] || [0, 0, 0, 0], percent = o.pct[b.k] || 0;
+    return `<h2>${esc(b.n)}</h2><ul class="kpi">
+      <li><span class="k">Выручка<small>${share(rev, p.rev)}% от общей</small></span><span class="v">${price(rev)}</span></li>
+      <li><span class="k">Оказано услуг</span><span class="v">${done}</span></li>
+      <li><span class="k">Средний чек</span><span class="v">${price(done ? Math.round(rev / done) : 0)}</span></li>
+      <li><span class="k">Загрузка<small>занятое время смен${shift ? "" : " — смен в периоде нет"}</small></span><span class="v">${shift ? (busy / shift * 100).toFixed(1).replace(".", ",") : 0} %</span></li>
+      <li><span class="k">Зарплата<small>${percent}% от услуг</small></span><span class="v">${price(Math.round(rev * percent / 100))}</span></li></ul>`;
+  }).join("") + ownerHint();
+  setBar(null);
+}
+
+function ownerExpenses() {
+  const o = DATA.owner, monthly = O.kind === "monthly", catName = k => o.cats[k] || k;
+  const line = x => esc(catName(x.c) + (x.n ? " · " + x.n : ""));
+  $("view").innerHTML = `<div class="lead"><h1>Расходы <b>барбершопа</b></h1><p class="sub">В этом месяце: ${price(o.p.m.exp)}</p></div>
+    <div class="seg"><button data-ok="once" aria-pressed="${!monthly}">Разовый</button><button data-ok="monthly" aria-pressed="${monthly}">Каждый месяц</button></div>
+    <h2>${monthly ? "Новый ежемесячный расход" : "Новый расход"}</h2>
+    <label class="field"><span>Сумма, ₽</span><input id="amount" type="number" inputmode="numeric" min="1" step="1" placeholder="например, 3000" value="${esc(O.amount)}"></label>
+    <div class="chips" style="margin-bottom:10px">${Object.entries(o.cats).map(([k, n]) =>
+      `<button class="chip" data-cat="${k}" aria-pressed="${O.cat === k}">${esc(n)}</button>`).join("")}</div>
+    <label class="field"><span>Заметка, необязательно</span><input id="note" type="text" maxlength="40" placeholder="${monthly ? "например, аренда зала" : "например, лезвия"}" value="${esc(O.note)}"></label>
+    ${monthly ? `<label class="field"><span>Число месяца, от 1 до 28</span><input id="day" type="number" inputmode="numeric" min="1" max="28" step="1" value="${esc(O.day)}"></label>
+        <p class="hint">Бот сам запишет этот расход каждый месяц в это число. Если число в этом месяце уже прошло — запишет сразу.</p>`
+      : `<label class="field"><span>День</span><input id="date" type="date" max="${dayKey(moscowNow())}" value="${esc(O.date)}"></label>`}
+    <h2>Каждый месяц</h2>${o.rec.length ? o.rec.map(x => `<div class="payout"><span class="d">${line(x)}<br>каждое ${x.day}-е число</span>
+        <span class="a">${price(x.a)}</span><button data-unrec="${x.id}" aria-label="Остановить ежемесячный расход">✕</button></div>`).join("")
+      : `<p class="empty">Ежемесячных расходов нет</p>`}
+    <h2>Последние расходы</h2>${o.exp.length ? o.exp.map(x => `<div class="payout"><span class="d">${esc(shortDate(x.d))} · ${line(x)}${x.r ? " · авто" : ""}</span>
+        <span class="a">${price(x.a)}</span><button data-unexp="${x.id}" aria-label="Удалить расход">✕</button></div>`).join("")
+      : `<p class="empty">Расходов пока нет</p>`}
+    <p class="hint" style="margin-top:16px">Зарплату мастеров вносить не нужно — она считается сама и уже вычтена из прибыли.</p>`;
+  setBar(`<button class="btn" id="go" disabled>Добавить расход</button>`);
+  const amount = () => { const v = Number(O.amount); return Number.isInteger(v) && v > 0 ? v : 0; };
+  const day = () => { const v = Number(O.day); return Number.isInteger(v) && v >= 1 && v <= 28 ? v : 0; };
+  const ready = () => amount() && O.cat && (monthly ? day() : O.date);
+  const sync = () => { $("go").disabled = !ready(); $("go").textContent = amount() ? `Добавить расход · ${price(amount())}` : "Добавить расход"; };
+  [["amount", "amount"], ["note", "note"], ["day", "day"], ["date", "date"]].forEach(([id, key]) => {
+    if ($(id)) $(id).oninput = e => { O[key] = e.target.value.trim(); sync(); };
+  });
+  sync();
+  onAll("[data-ok]", el => { O.kind = el.dataset.ok; renderOwner(); });
+  onAll("[data-cat]", el => { O.cat = el.dataset.cat; renderOwner(); });
+  $("go").onclick = () => {
+    const base = { amount: amount(), c: O.cat, n: O.note };
+    if (monthly) confirmAction(`Записывать ${price(amount())} (${catName(O.cat)}) каждое ${day()}-е число?`, () => send({ a: "recurring", ...base, day: day() }));
+    else send({ a: "expense", ...base, d: O.date });
+  };
+  onAll("[data-unexp]", el => {
+    const x = o.exp.find(e => e.id === +el.dataset.unexp);
+    confirmAction(`Удалить расход ${price(x.a)} от ${shortDate(x.d)}?`, () => send({ a: "unexpense", id: x.id }));
+  });
+  onAll("[data-unrec]", el => {
+    const x = o.rec.find(r => r.id === +el.dataset.unrec);
+    confirmAction(`Остановить ежемесячный расход ${price(x.a)}? Уже записанные месяцы останутся.`, () => send({ a: "unrecurring", id: x.id }));
+  });
+}
+
 /* ================= Старт ================= */
 if (!DATA || !DATA.shop) {
   $("tabs").style.display = "none";
   $("view").innerHTML = `<p class="notice">Открой запись кнопкой «✂️ Записаться» в чате с ботом.</p>`;
 } else {
-  DATA.staff ? startStaff() : startClient();
+  DATA.owner ? startOwner() : DATA.staff ? startStaff() : startClient();
   loadFeed().then(changed => {
     FEED_DONE = true;
     // Не перерисовываем под пальцами, пока человек печатает имя или телефон
-    if ((changed || linkIsStale()) && !(document.activeElement && document.activeElement.tagName === "INPUT")) {
+    if (!DATA.owner && (changed || linkIsStale()) && !(document.activeElement && document.activeElement.tagName === "INPUT")) {
       DATA.staff ? renderStaff() : renderClient();
     }
   });
