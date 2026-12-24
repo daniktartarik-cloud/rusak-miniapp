@@ -325,6 +325,37 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 .zoom { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.92); display: grid; place-items: center; padding: 16px; border: 0; }
 .zoom img { max-width: 100%; max-height: 100%; border-radius: 8px; }
 .link { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+/* Подбор стрижки (podbor.js) */
+.podbor-tile { border-color: var(--line); }
+.podbor-tile img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; }
+.psteps { margin: 18px 0 0; padding-left: 20px; line-height: 1.5; }
+.psteps li { margin-bottom: 4px; }
+.private { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; padding: 12px; border-radius: 12px;
+  background: var(--surface); font-size: 14px; }
+.private svg { width: 18px; height: 18px; flex: none; color: var(--accent); margin-top: 1px; }
+.pbusy { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
+.pbusy::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px;
+  border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pbusy::before { animation: none; } }
+.pshape { display: flex; gap: 14px; align-items: center; }
+.pshape .selfie { width: 72px; height: 96px; object-fit: cover; border-radius: 12px; flex: none; }
+.pshape h1 { font-size: 24px; }
+.shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+.shape { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); font-size: 13px; }
+.shape svg { width: 44px; height: 58px; fill: none; stroke: var(--muted); stroke-width: 2; }
+.shape small { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.shape[aria-pressed="true"] { border: 1.5px solid var(--ink); }
+.shape[aria-pressed="true"] svg { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+.looks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.look { border: 0; padding: 0; background: none; text-align: left; font-size: 14px; }
+.look img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; background: var(--surface); }
+.look span { display: block; margin-top: 6px; line-height: 1.3; }
+.looks .look:first-child:nth-last-child(odd) { grid-column: span 2; }
+.looks .look:first-child:nth-last-child(odd) img { aspect-ratio: 4 / 3; object-position: 50% 35%; }
+.draft { margin-top: 18px; }
+.metrics { font-family: var(--mono); margin-top: 10px; word-break: break-word; }
 .notice { padding: 40px 0; text-align: center; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -339,6 +370,7 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 <div class="bar hidden" id="bar"><div class="inner" id="barInner"></div></div>
 <nav class="tabbar" id="tabs" role="tablist" aria-label="Разделы"></nav>
 
+<script src="podbor.js?v=20261224b"></script>
 <script>
 "use strict";
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -954,17 +986,22 @@ function renderClient() {
   const count = myBookings().upcoming.filter(b => !isGone(b)).length;
   const tabs = [["book", C.moveId ? "Перенос" : "Главная", "home"], ["mine", "Записи", "list", count],
                 ["price", "Прайс", "price"], ["about", "О нас", "info"]];
-  setTabs(tabs, C.tab, k => { C.tab = k; C.master = null; renderClient(); window.scrollTo(0, 0); });
-  ({ book: renderBook, mine: renderMine, price: renderPrice, about: renderAbout })[C.tab]();
+  setTabs(tabs, C.tab, k => {
+    if (C.podbor && C.podbor.photo) URL.revokeObjectURL(C.podbor.photo);
+    Object.assign(C, { tab: k, master: null, podbor: null }); renderClient(); window.scrollTo(0, 0);
+  });
+  if (C.tab === "book" && C.podbor) renderPodbor();
+  else ({ book: renderBook, mine: renderMine, price: renderPrice, about: renderAbout })[C.tab]();
   if (tg && tg.BackButton) {
     tg.BackButton.offClick(tgBack);
-    if (C.moveId || (C.tab === "about" && C.master)) { tg.BackButton.show(); tg.BackButton.onClick(tgBack); }
+    if (C.moveId || C.podbor || (C.tab === "about" && C.master)) { tg.BackButton.show(); tg.BackButton.onClick(tgBack); }
     else tg.BackButton.hide();
   }
 }
 
 function tgBack() {
-  if (C.tab === "about" && C.master) closeMaster(); else cancelMove();
+  if (C.podbor) podborBack();
+  else if (C.tab === "about" && C.master) closeMaster(); else cancelMove();
 }
 function closeMaster() { C.master = null; renderClient(); window.scrollTo(0, 0); }
 
@@ -1010,6 +1047,7 @@ function renderBook() {
       <span class="what">${esc(sv.n)}</span><span class="who">${esc(br.n)} · ${price(sv.p)}</span></span>
       <span class="go">Выбрать время</span></button>`;
   }
+  if (!moving && !C.barber) html += podborTile();
 
   if (!moving) {
     html += `<h2>Мастер</h2><div class="barbers">${DATA.shop.barbers.map(b => `
@@ -1061,6 +1099,7 @@ function renderBook() {
   onAll("[data-day]", el => { Object.assign(C, { day: el.dataset.day, time: null, error: "" }); renderBook(); scrollTo_("timeTitle"); });
   onAll("[data-time]", el => { C.time = el.dataset.time; C.error = ""; renderBook(); scrollTo_("talon"); });
   if ($("repeat")) $("repeat").onclick = () => repeatFrom(last);
+  if ($("podborTile")) $("podborTile").onclick = openPodbor;
   wireRefresh();
   if ($("near")) $("near").onclick = () => { const n = nearest(); Object.assign(C, { day: n[0], time: n[1] }); renderBook(); scrollTo_("talon"); };
   if ($("changeService")) $("changeService").onclick = () => { C.pickService = true; renderBook(); scrollTo_("services"); };
