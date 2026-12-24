@@ -60,11 +60,15 @@ const SHAPE_NAMES = { oval: "овальное", round: "круглое", square:
 const shapeLine = k => k === "diamond" ? "лицо-ромб" : k === "heart" ? "лицо-«сердце»" : `${SHAPE_NAMES[k]} лицо`;
 
 const cap = s => s[0].toUpperCase() + s.slice(1);
+// Строка в талоне записи: что клиент выбрал в подборе
+const wishText = w => [w.h && STYLES[w.h] && STYLES[w.h].n, w.b && BEARDS[w.b] && "борода: " + BEARDS[w.b].n.toLowerCase()]
+  .filter(Boolean).join(", ");
 const contour = k => `<svg viewBox="0 0 60 80" aria-hidden="true"><path d="${SHAPE_PATHS[k]}"/></svg>`;
 const pic = (img, alt) => `<img src="podbor/${img}.webp" alt="${esc(alt)}" loading="lazy" width="960" height="960">`;
 
 // Состояние подбора живёт в C.podbor: null — подбор закрыт.
 function openPodbor() {
+  C.wish = null;
   C.podbor = { step: "intro", shape: null, guess: null, second: null, sure: false, hint: "", hair: null, beard: null, photo: null };
   renderClient();
   window.scrollTo(0, 0);
@@ -218,12 +222,23 @@ function podborPicks(shape, hair, beard) {
 
 function podborResult() {
   const p = C.podbor, r = podborPicks(p.shape, p.hair, p.beard);
-  const card = (item, alt) => `<button class="look" data-zoom="${item.img}">${pic(item.img, alt)}<span>${esc(item.n)}</span></button>`;
+  // Нажатие на карточку — «хочу такую» (уйдёт мастеру в заявке), значок в углу — открыть крупно.
+  const card = (kind, key, item, alt) => `<div class="look"><button class="pick" data-pick="${kind}:${key}"
+      aria-pressed="${p[kind === "h" ? "pickH" : "pickB"] === key}">${pic(item.img, alt)}<span>${esc(item.n)}</span></button>
+    <button class="enlarge" data-zoom="${item.img}" aria-label="Открыть крупно">${icon("expand")}</button></div>`;
   $("view").innerHTML = `<button class="back" id="pback">← Назад</button>
     <div class="lead"><h1>Тебе <b>подойдёт</b></h1><p class="sub">${esc(cap(shapeLine(p.shape)))}. ${esc(r.why)}</p></div>
-    <h2>Стрижки</h2><div class="looks">${r.cuts.map(k => card(STYLES[k], "Стрижка " + STYLES[k].n)).join("")}</div>
-    ${r.beards.length ? `<h2>Борода</h2><div class="looks">${r.beards.map(k => card(BEARDS[k], "Борода " + BEARDS[k].n)).join("")}</div>` : ""}
+    <p class="hint picknote">Нажми на то, что нравится, — мастер увидит это в заявке</p>
+    <h2>Стрижки</h2><div class="looks">${r.cuts.map(k => card("h", k, STYLES[k], "Стрижка " + STYLES[k].n)).join("")}</div>
+    ${r.beards.length ? `<h2>Борода</h2><div class="looks">${r.beards.map(k => card("b", k, BEARDS[k], "Борода " + BEARDS[k].n)).join("")}</div>` : ""}
     <p class="hint draft">Советы — черновик: мастера Русака скоро их проверят. Покажи картинку мастеру — он подстроит под тебя</p>`;
+  onAll("[data-pick]", el => {
+    const [kind, key] = el.dataset.pick.split(":"), field = kind === "h" ? "pickH" : "pickB";
+    p[field] = p[field] === key ? null : key;
+    const y = window.scrollY;
+    renderPodbor();
+    window.scrollTo(0, y);
+  });
   onAll("[data-zoom]", el => {
     const zoom = document.createElement("button");
     zoom.className = "zoom";
@@ -234,8 +249,12 @@ function podborResult() {
   });
   const book = service => {
     if (p.photo) URL.revokeObjectURL(p.photo);
+    // Бороду в заявку — только если записываются и на бороду
+    // Только то, что сейчас на экране: после «Назад» и других ответов прежний выбор мог пропасть из списка.
+    const h = r.cuts.includes(p.pickH) ? p.pickH : undefined, b = r.beards.includes(p.pickB) ? p.pickB : undefined;
+    const wish = { h, b: service === "combo" ? b : undefined, f: p.shape };
     Object.assign(C, { podbor: null, tab: "book", barber: null, service: serviceBy(service) ? service : null,
-                       pickService: false, day: null, time: null, error: "" });
+                       pickService: false, day: null, time: null, error: "", wish: wish.h || wish.b ? wish : null });
     renderClient();
     window.scrollTo(0, 0);
   };

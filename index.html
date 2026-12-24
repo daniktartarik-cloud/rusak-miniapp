@@ -355,6 +355,28 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 .looks .look:first-child:nth-last-child(odd) { grid-column: span 2; }
 .looks .look:first-child:nth-last-child(odd) img { aspect-ratio: 4 / 3; object-position: 50% 35%; }
 .draft { margin-top: 18px; }
+.picknote { margin: 10px 0 0; }
+.hist .row { flex-wrap: wrap; }
+.hist .note { flex-basis: 100%; font-size: 13px; margin-top: 6px; line-height: 1.4; }
+.hist .note .change { font-size: 13px; }
+.noteacts .nearest { margin-bottom: 8px; }
+.waitlink { border: 0; background: none; padding: 12px 0 0; color: var(--ink); font-size: 14px;
+  text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.waitbox { border: 1px dashed var(--accent); border-radius: var(--radius); padding: 0 14px 14px; margin-top: 14px; }
+.waitbox h2 { margin-top: 14px; }
+.waitbox .chips { margin-top: 12px; }
+.waitbox .wdays { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+.waitbox .wdays .chip { flex: none; }
+.waitbox .waitgo { width: 100%; margin-top: 14px; }
+.waitbox .change { display: block; margin: 12px auto 0; }
+.look { position: relative; }
+.look .pick { display: block; width: 100%; border: 0; padding: 0; background: none; text-align: left; font-size: 14px; }
+.look .pick img { outline: 2px solid transparent; outline-offset: 2px; }
+.look .pick[aria-pressed="true"] img { outline-color: var(--accent); }
+.look .pick[aria-pressed="true"] span::after { content: " · выбрано"; color: var(--accent); font-weight: 500; }
+.look .enlarge { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border: 0; border-radius: 10px;
+  display: grid; place-items: center; background: rgba(20,20,20,.55); color: #fff; }
+.look .enlarge svg { width: 18px; height: 18px; }
 .metrics { font-family: var(--mono); margin-top: 10px; word-break: break-word; }
 .notice { padding: 40px 0; text-align: center; color: var(--muted); }
 
@@ -370,7 +392,7 @@ button.row[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; 
 <div class="bar hidden" id="bar"><div class="inner" id="barInner"></div></div>
 <nav class="tabbar" id="tabs" role="tablist" aria-label="Разделы"></nav>
 
-<script src="podbor.js?v=20261224b"></script>
+<script src="podbor.js?v=20261224c"></script>
 <script>
 "use strict";
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -905,6 +927,7 @@ const ICON_PATHS = {
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
 
@@ -942,6 +965,10 @@ const MASTER_INFO = {
   abdu: { bio: "", works: [] },
 };
 
+// Лист ожидания: окна времени — ключи как в config.WAIT_WINDOWS
+const WAIT_WINDOWS = { any: "в любое время", am: "до 14:00", pm: "с 14 до 18", eve: "после 18:00" };
+const waitWho = b => b === "any" ? "любой мастер" : (barberBy(b) ? barberBy(b).s : b);
+
 const C = { tab: "book", barber: null, service: null, day: null, time: null, moveId: null, shown: new Set(), name: "", phone: "", error: "" };
 
 function startClient() {
@@ -977,7 +1004,7 @@ function lastVisit() {
   return [history[0], upcoming[upcoming.length - 1]].find(canRepeat) || null;
 }
 function repeatFrom(b) {
-  Object.assign(C, { tab: "book", barber: b.b, service: b.s, pickService: false, day: null, time: null, error: "" });
+  Object.assign(C, { wish: null, tab: "book", barber: b.b, service: b.s, pickService: false, day: null, time: null, error: "" });
   renderClient();
   scrollTo_("dayTitle");
 }
@@ -1080,6 +1107,7 @@ function renderBook() {
       if (!C.day) html += `<button class="nearest" id="near">Ближайшее свободное: <b>${esc(dayLabel(near[0]).toLowerCase())}, ${near[1]}</b></button>`;
       html += daysStrip(C.day, d => slotsFor(d).length > 0);
     }
+    if (!moving) html += waitBlock();
   }
   if (C.day) html += `<h2 id="timeTitle">Время · ${esc(dayLabel(C.day).toLowerCase())}</h2>` + timesGrid(slotsFor(C.day), C.time);
 
@@ -1101,6 +1129,7 @@ function renderBook() {
   if ($("repeat")) $("repeat").onclick = () => repeatFrom(last);
   if ($("podborTile")) $("podborTile").onclick = openPodbor;
   wireRefresh();
+  wireWait();
   if ($("near")) $("near").onclick = () => { const n = nearest(); Object.assign(C, { day: n[0], time: n[1] }); renderBook(); scrollTo_("talon"); };
   if ($("changeService")) $("changeService").onclick = () => { C.pickService = true; renderBook(); scrollTo_("services"); };
   if ($("name")) $("name").oninput = e => { C.name = e.target.value; };
@@ -1113,11 +1142,41 @@ function renderBook() {
   $("go").onclick = submitBooking;
 }
 
+// «Нет подходящего времени?» — лист ожидания: бот напишет, когда освободится.
+function waitBlock() {
+  if (!C.waitOpen) return `<button class="waitlink" id="waitOpen">Нет подходящего времени? Сообщим, когда освободится</button>`;
+  const chip = (attr, value, label, on) => `<button class="chip" data-${attr}="${value}" aria-pressed="${on}">${esc(label)}</button>`;
+  return `<section class="waitbox" id="waitBox"><h2>Лист ожидания</h2>
+    <p class="sub">Мастер: ${esc(waitWho(C.barber))}. Как только время освободится — напишем в чат</p>
+    <div class="chips wdays">${bookingDays().map(k => chip("wday", k, shortDay(k), C.waitDay === k)).join("")}</div>
+    <div class="chips">${Object.entries(WAIT_WINDOWS).map(([k, label]) => chip("wwin", k, label, C.waitWin === k)).join("")}</div>
+    <button class="btn waitgo" id="waitGo" ${C.waitDay && C.waitWin ? "" : "disabled"}>Сообщить, когда освободится</button>
+    <button class="change" id="waitClose">не нужно</button></section>`;
+}
+function wireWait() {
+  if ($("waitOpen")) $("waitOpen").onclick = () => { Object.assign(C, { waitOpen: true, waitDay: C.day, waitWin: "any" }); renderBook(); scrollTo_("waitBox"); };
+  if ($("waitClose")) $("waitClose").onclick = () => { C.waitOpen = false; renderBook(); };
+  onAll("[data-wday]", el => { C.waitDay = el.dataset.wday; const y = scrollY; renderBook(); scrollTo(0, y); });
+  onAll("[data-wwin]", el => { C.waitWin = el.dataset.wwin; const y = scrollY; renderBook(); scrollTo(0, y); });
+  if ($("waitGo")) $("waitGo").onclick = () => send({ a: "wait", b: C.barber, s: C.service, d: C.waitDay, w: C.waitWin });
+}
+function activeWaits() {
+  const today = dayKey(moscowNow());
+  return (DATA.me.wait || []).filter(w => w.d >= today);
+}
+
 function scrollTo_(id) {
   const el = $(id);
   if (!el) return;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   requestAnimationFrame(() => el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
+}
+
+// Борода из подбора уходит мастеру, только пока выбрана «Стрижка + борода».
+function bookingWish() {
+  if (!C.wish) return null;
+  const wish = { ...C.wish, b: C.service === "combo" ? C.wish.b : undefined };
+  return wish.h || wish.b ? wish : null;
 }
 
 function talon() {
@@ -1127,6 +1186,7 @@ function talon() {
     ["Мастер", b], ["Услуга", s ? s.n : (C.moveFrom ? C.moveFrom.sn : null)],
     ["День", C.day ? dayLabel(C.day).toLowerCase() : null], ["Время", C.time],
   ];
+  if (bookingWish() && !C.moveFrom) lines.push(["Подбор", wishText(bookingWish())]);
   const fresh = lines.map(([k, val]) => val && !C.shown.has(k + val));
   lines.forEach(([k, val]) => val && C.shown.add(k + val));
   const total = s ? price(s.p) : C.moveFrom ? price(C.moveFrom.p) : "—";
@@ -1141,6 +1201,7 @@ function talon() {
 function submitBooking() {
   if (C.moveId) { send({ a: "move", id: C.moveId, d: C.day, t: C.time }); return; }
   const payload = { a: "book", b: C.barber, s: C.service, d: C.day, t: C.time };
+  if (bookingWish()) payload.w = bookingWish();
   if (!DATA.me.u.p) {
     const name = C.name.trim(), phone = C.phone.trim(), digits = phone.replace(/\D/g, "");
     if (!name) { C.error = "Напиши, как тебя зовут."; renderBook(); $("name").focus(); return; }
@@ -1175,6 +1236,21 @@ function renderMine() {
   setBar(null);
   const { upcoming, history, now } = myBookings();
   const live = upcoming.filter(b => !isGone(b)), gone = upcoming.filter(isGone);
+  const waits = activeWaits();
+  const waitsHtml = waits.length ? `<h2>Жду, когда освободится</h2>${waits.map(w => `<article class="card">
+      <div class="when">${esc(dayLabel(w.d))}</div><div class="meta">${esc(waitWho(w.b))} · ${esc(WAIT_WINDOWS[w.w] || "")}</div>
+      <div class="acts"><button class="cancel" data-unwait="${w.id}">Убрать</button></div></article>`).join("")}` : "";
+  const wireWaits = () => onAll("[data-unwait]", el => {
+    const w = waits.find(x => x.id === +el.dataset.unwait);
+    confirmAction(`Больше не ждать ${dayLabel(w.d).toLowerCase()}?`, () => send({ a: "unwait", id: w.id }));
+  });
+  if (!upcoming.length && !history.length && waits.length) {
+    $("view").innerHTML = `<div class="lead"><h1>Мои <b>записи</b></h1><p class="sub">Предстоящих записей нет</p></div>${waitsHtml}`;
+    setBar(`<button class="btn" id="toBook">Записаться</button>`);
+    $("toBook").onclick = () => { C.tab = "book"; renderClient(); };
+    wireWaits();
+    return;
+  }
   if (!upcoming.length && !history.length) {
     $("view").innerHTML = `<div class="lead"><h1>Записей <b>пока нет</b></h1><p class="sub">Выбери мастера и время на главной</p></div>`;
     setBar(`<button class="btn" id="toBook">Записаться</button>`);
@@ -1192,14 +1268,19 @@ function renderMine() {
     setBar(`<button class="btn" id="toBook">Записаться</button>`);
   }
   if (gone.length) html += `<h2>Изменены</h2>` + gone.map(b => bookingCard(b, now, true)).join("");
+  html += waitsHtml;
   if (history.length) html += `<h2>История</h2><ul class="list hist">${history.map(b => `<li class="row">
       <span class="n">${esc(b.sn)}<span class="m">${esc(shortDay(b.d))}, ${b.t} · ${esc(barberBy(b.b) ? barberBy(b.b).s : "")} · ${price(b.p)}</span></span>
-      <span class="dots"></span>${canRepeat(b) ? `<button class="again" data-again="${b.id}">Повторить</button>` : ""}</li>`).join("")}</ul>`;
+      <span class="dots"></span>${canRepeat(b) ? `<button class="again" data-again="${b.id}">Повторить</button>` : ""}
+      ${b.nt || b.ph ? `<span class="note">✍️ ${esc(b.nt || "фото стрижки")}${b.ph ? ` <button class="change" data-photos="${b.id}">фото (${b.ph})</button>` : ""}</span>` : ""}</li>`).join("")}</ul>
+      ${history.some(b => b.nt || b.ph) ? `<p class="hint">✍️ — что сделал мастер. Покажи это в следующий раз — сделают так же</p>` : ""}`;
   $("view").innerHTML = html;
   if ($("toBook")) $("toBook").onclick = () => { C.tab = "book"; renderClient(); };
   wireRefresh();
+  wireWaits();
   const all = [...upcoming, ...history];
   onAll("[data-again]", el => repeatFrom(all.find(b => b.id === +el.dataset.again)));
+  onAll("[data-photos]", el => send({ a: "photos", id: +el.dataset.photos }));
   onAll("[data-move]", el => { startMove(all.find(b => b.id === +el.dataset.move)); renderClient(); window.scrollTo(0, 0); });
   onAll("[data-cancel]", el => {
     const b = all.find(x => x.id === +el.dataset.cancel);
@@ -1586,8 +1667,13 @@ function renderCard() {
     <p class="sub">${esc(dayLabel(b.d))}, ${b.t}–${hhmm(toMin(b.t) + b.m)}${b.ns ? " · не пришёл" : ""}${b.pay === "w" ? " · ждёт оплаты" : ""}${b.pay === "p" ? " · оплачено" : ""}</p></div>
     <ul class="list"><li class="row"><span class="n">${esc(b.sn)}</span><span class="dots"></span><span class="p">${price(b.p)}</span></li>
     <li class="row"><span class="n">Мастер</span><span class="dots"></span><span class="p">${esc(staffName(b.b))}</span></li></ul>
-    <p class="hint" style="margin-top:12px">«Позвонить» — бот пришлёт номер клиента в чат (мини-апп закроется).</p>`;
+    <h2>Стрижка клиента</h2><div class="noteacts">
+      ${b.up || b.ns ? "" : `<button class="nearest" id="noteBtn">✍️ ${b.nt ? "Изменить запись о стрижке" : "Записать, что сделал"}</button>`}
+      <button class="nearest" id="histBtn">📒 Прошлые стрижки клиента — «как в прошлый раз»</button></div>
+    <p class="hint" style="margin-top:12px">Эти кнопки и «Позвонить» — бот пришлёт всё в чат (мини-апп закроется).</p>`;
   wireBack();
+  if ($("noteBtn")) $("noteBtn").onclick = () => send({ a: "note", id: b.id });
+  $("histBtn").onclick = () => send({ a: "history", id: b.id });
   const call = `<button class="btn ghost" id="call">Позвонить</button>`;
   if (b.up) {
     setBar(`<button class="btn" id="mv">Перенести</button>${call}<button class="btn danger" id="cx">Отменить</button>`);
