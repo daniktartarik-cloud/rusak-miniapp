@@ -1144,13 +1144,13 @@ function renderBook() {
 
 // «Нет подходящего времени?» — лист ожидания: бот напишет, когда освободится.
 function waitBlock() {
-  if (!C.waitOpen) return `<button class="waitlink" id="waitOpen">Нет подходящего времени? Сообщим, когда освободится</button>`;
+  if (!C.waitOpen) return `<button class="waitlink" id="waitOpen">Нет подходящего времени? Встань в лист ожидания</button>`;
   const chip = (attr, value, label, on) => `<button class="chip" data-${attr}="${value}" aria-pressed="${on}">${esc(label)}</button>`;
   return `<section class="waitbox" id="waitBox"><h2>Лист ожидания</h2>
-    <p class="sub">Мастер: ${esc(waitWho(C.barber))}. Как только время освободится — напишем в чат</p>
+    <p class="sub">Мастер: ${esc(waitWho(C.barber))}. Спросим мастера, сможет ли втиснуть, а если время освободится — сразу напишем в чат</p>
     <div class="chips wdays">${bookingDays().map(k => chip("wday", k, shortDay(k), C.waitDay === k)).join("")}</div>
     <div class="chips">${Object.entries(WAIT_WINDOWS).map(([k, label]) => chip("wwin", k, label, C.waitWin === k)).join("")}</div>
-    <button class="btn waitgo" id="waitGo" ${C.waitDay && C.waitWin ? "" : "disabled"}>Сообщить, когда освободится</button>
+    <button class="btn waitgo" id="waitGo" ${C.waitDay && C.waitWin ? "" : "disabled"}>Встать в лист ожидания</button>
     <button class="change" id="waitClose">не нужно</button></section>`;
 }
 function wireWait() {
